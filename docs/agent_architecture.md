@@ -81,6 +81,7 @@ class ZimShireState(TypedDict):
 
     # Synthesizer output
     draft_answer: NotRequired[str]
+    answer_is_fallback: NotRequired[bool]
     grounded: NotRequired[bool | None]
     sources: NotRequired[list[dict]]
 
@@ -95,7 +96,10 @@ class ZimShireState(TypedDict):
     output_blocked: NotRequired[bool]
     output_blocked_reason: NotRequired[str | None]
     output_rewritten: NotRequired[bool]
+    checks_skipped: NotRequired[bool]
 ```
+
+The checkpointer keeps this state between the turns of a chat. `TURN_DEFAULTS` in `graph/state.py` resets every field except `messages` and `query`. `turn_service.py` puts it into the graph input, so a turn never sees the plan, chunks or retry counter of the previous one.
 
 ### Field reference
 
@@ -106,17 +110,19 @@ class ZimShireState(TypedDict):
 | `user_profile` | `load_memory` | `{tracked_companies, research_interests, preferences, explicit_memories}` |
 | `collected_context` | `run_subagents` | `{rag: str, market: str, web: str}` — formatted context per source |
 | `rag_agent_chunks` | `run_subagents` | Raw Qdrant hits for faithfulness scoring + `rag_retrievals` audit |
-| `rag_invoked` | `run_subagents` | `True` if RAG subagent ran this turn |
+| `rag_invoked` | `run_subagents` | `True` if the RAG subagent ran this turn, also when it found nothing |
 | `subagent_plan` | `orchestrator` | `OrchestratorPlan` — which subagents to enable, `direct_answer_possible` |
 | `draft_answer` | `synthesizer` | LLM answer before guardrails |
-| `grounded` | `faithfulness_guardrail` | `true` / `false` / `null` (null when RAG not used) |
+| `answer_is_fallback` | `synthesizer`, `output_guardrail` | The answer is a fixed text: synthesis failed, or no retries were left |
+| `grounded` | `faithfulness_guardrail` | `true` / `false` / `null` (null when there is nothing to check) |
 | `sources` | `faithfulness_guardrail` | Citations (letter_year, passage, score, point_id) |
 | `feedback_message` | `output_guardrail` | Critique for synthesizer retry |
 | `retry_count` | `output_guardrail` | Loop counter; capped at `output_guardrail_max_retries=2` |
 | `cache_hit` | `semantic_cache_check` | Skip orchestrator when true |
 | `output_rewritten` | `output_guardrail` | Answer was replaced with safe fallback |
+| `checks_skipped` | both output checks | A guardrail call failed, so the answer must not enter the semantic cache |
 
-**NOT in state** (lives in `RunnableConfig["configurable"]`): `thread_id`, `user_id`, `chat_id`, `model`, `human_message_id`.
+**NOT in state** (lives in `RunnableConfig["configurable"]`): `thread_id`, `user_id`, `chat_id`, `query`, `human_message_id`.
 
 ---
 
@@ -138,7 +144,7 @@ class ZimShireState(TypedDict):
 ### Routing
 
 ```python
-# pipeline/preflight.py → routing.py
+# graph/routing.py
 def route_after_input(state):
     return "blocked" if state.get("input_blocked") else "continue"
 
@@ -148,7 +154,8 @@ def route_after_cache(state):
 
 
 def route_after_output_guardrail(state):
-    if state.get("output_blocked") and state.get("retry_count", 0) < 2:
+    # output_guardrail counts the retries and sets output_rewritten when none is left
+    if state.get("output_blocked") and not state.get("output_rewritten"):
         return "retry"  # → synthesizer
     return "proceed"  # → faithfulness_guardrail
 ```
@@ -165,7 +172,7 @@ load_memory → orchestrator
 orchestrator → run_subagents
 run_subagents → synthesizer
 synthesizer → output_guardrail
-output_guardrail →[retry, retry_count < 2]→ synthesizer
+output_guardrail →[retry]→ synthesizer
 output_guardrail →[proceed]→ faithfulness_guardrail
 faithfulness_guardrail → END
 ```
@@ -203,7 +210,7 @@ flowchart TB
 
 ### 5.1 `input_guardrail` (`pipeline/preflight.py`)
 
-**Goal:** Block off-topic queries, prompt injection, and personal investment advice before any LLM or tool call.
+**Goal:** Block off-topic queries, prompt injection, and personal investment advice before the research starts.
 
 **Implementation:** Single `gpt-4o-mini` call returning structured JSON `{blocked: bool, reason: str|null}`. **Fail-open** — if the LLM call throws, `blocked=False` (allow through) unless `fail_open_on_guardrail_error=False` in config.
 
@@ -220,12 +227,14 @@ flowchart TB
 
 **Goal:** Skip the full pipeline for semantically similar queries.
 
+The cache is shared by all users, so the rules in `modules/cache/policy.py` are strict. A lookup happens only for the first question of a chat, because a later question depends on the conversation. An answer is stored only if it is the first turn, used only the letters, is grounded with sources, passed all checks, and the user has no tracked companies or interests that could change the answer.
+
 **Process:**
 1. Embed `state["query"]` via `embed_text()` (LiteLLM gateway, `text-embedding-3-small`)
 2. pgvector cosine similarity search against `semantic_cache`
 3. Hit threshold: ≥ **0.92**
 
-**On hit:** Returns `cache_hit=True`, `draft_answer`, `sources`, `grounded` from the cache row. Increments `hit_count`. Graph ends — no LLM calls.
+**On hit:** Returns `cache_hit=True`, `draft_answer`, `sources`, `grounded` from the cache row. Increments `hit_count`. The cached sources also go to `rag_agent_chunks`, so the history shows them. The graph ends after one LLM call (the input guardrail).
 
 **On miss:** Returns `cache_hit=False` and continues to `load_memory`.
 
@@ -253,7 +262,6 @@ flowchart TB
 class OrchestratorPlan(BaseModel):
     subagents: list[SubagentPlanItem]  # which to enable: rag / market / web
     direct_answer_possible: bool  # True → subagents likely not needed
-    reasoning: str  # planner's reasoning (logged)
 ```
 
 The plan is serialised into `state["subagent_plan"]` and consumed by `run_subagents`.
@@ -275,8 +283,8 @@ results = await asyncio.gather(*(_run_one(item) for item in enabled))
 | Name | MCP tools used | Tag filter |
 |------|---------------|------------|
 | `rag` | `search_buffett_letters` | `rag` tag |
-| `market` | 12 yfinance tools | `market` tag, cache-first |
-| `web` | `web_search`, `web_search_news` | `web` tag |
+| `market` | 11 yfinance tools, filtered by the planned `data_type` | `market` tag, cache-first |
+| `web` | `web_search`, `web_search_news`, `web_search_knowledge` | `web` tag |
 
 **Returns:** `collected_context`, `rag_agent_chunks`, `rag_invoked`, `web_agent_sources`, `subagent_results`
 
@@ -286,7 +294,7 @@ results = await asyncio.gather(*(_run_one(item) for item in enabled))
 
 **Goal:** Produce the final answer from all collected context.
 
-**Implementation:** `llm.astream()` — emits tokens in real-time. LangGraph's `stream_mode="messages"` captures these tokens and forwards them as SSE `token` events before the guardrails run.
+**Implementation:** `llm.astream()` — emits tokens in real-time. LangGraph's `stream_mode="messages"` captures these tokens and forwards them as SSE `token` events before the guardrails run. The returned message has a stable id for the turn (`pipeline/turn_messages.py`), so a new draft replaces the rejected one in the history.
 
 ```python
 full_content = ""
@@ -305,7 +313,7 @@ The system prompt includes: user profile, recent conversation (last 5 turns), al
 
 **Goal:** Block buy/sell advice, price targets, and factual hallucinations before the answer reaches the client.
 
-**Implementation:** Single `gpt-4o-mini` call against the **full collected context** (RAG + market + web + user profile + recent conversation). Returns:
+**Implementation:** Single `gpt-4o-mini` call against the **full collected context** (RAG + market + web + user profile + earlier conversation). The draft itself is not part of the context. Returns:
 ```json
 {
   "factual_consistent": bool,
@@ -319,7 +327,9 @@ The system prompt includes: user profile, recent conversation (last 5 turns), al
 
 **On violation:**
 - `retry_count < output_guardrail_max_retries (2)` → writes `feedback_message`, increments `retry_count`, routes back to `synthesizer`
-- `retry_count >= 2` → sets `output_rewritten=True`, replaces `draft_answer` with safe fallback, client receives `replace` SSE event
+- `retry_count >= 2` → sets `output_rewritten=True` and replaces `draft_answer` with a safe fallback
+
+In both cases the client gets a `replace` SSE event with the final text. If the guardrail call itself fails, the draft passes.
 
 **Always passes:** Research questions describing Buffett's philosophy, presenting market data factually, framing analysis with appropriate uncertainty.
 
@@ -329,9 +339,9 @@ The system prompt includes: user profile, recent conversation (last 5 turns), al
 
 **Goal:** Determine whether the answer is grounded in retrieved Buffett letter passages.
 
-**Runs only when** `rag_invoked=True`. Early exit returns `grounded=None, sources=[]` otherwise.
+**Runs only when** `rag_invoked=True` and the answer is not a fallback text. Early exit returns `grounded=None, sources=[]` otherwise. If RAG ran but returned no chunks, the result is `grounded=False` without a model call.
 
-**Implementation:** LLM call (`gpt-4o-mini`) evaluates the answer against retrieved passages. Returns `{grounded: bool, score: float, unsupported_claims: list}`. Fallback (if LLM throws): similarity threshold check.
+**Implementation:** LLM call (`gpt-4o-mini`) evaluates the answer against retrieved passages. Returns `{grounded: bool, score: float, unsupported_claims: list}`. The prompt asks for `grounded=true` when at least 70% of the claims are supported; the code uses the `grounded` value of the model. Fallback (if the call fails): at least two passages with a similarity of 0.40 or more.
 
 **Strong hit threshold:** `FAITHFULNESS_SCORE_THRESHOLD = 0.40`
 
@@ -351,7 +361,8 @@ Streaming is implemented in `turn_service.py` using LangGraph's dual stream mode
 async for typ, chunk in graph.astream(inputs, config, stream_mode=["messages", "values"]):
     if typ == "messages":
         msg_chunk, metadata = chunk
-        if metadata.get("langgraph_node") == "synthesizer" and msg_chunk.content:
+        # A node also emits the complete AIMessage that it returns: accept only chunks
+        if metadata.get("langgraph_node") == "synthesizer" and isinstance(msg_chunk, AIMessageChunk):
             yield _sse({"type": "token", "content": msg_chunk.content})
     elif typ == "values":
         final_state = chunk
@@ -362,7 +373,7 @@ async for typ, chunk in graph.astream(inputs, config, stream_mode=["messages", "
 - `subagent_plan` appears → one `progress` event per enabled subagent
 - `collected_context` appears (subagents done) → `progress` stage `"synthesizing"`
 
-**Replace event** fires post-loop when `output_rewritten=True` and synthesis tokens were already streamed.
+**Replace event** fires after the loop when the streamed text differs from the final answer: after a retry, a safe fallback, or a failure in the middle of the synthesis.
 
 ---
 
@@ -370,7 +381,7 @@ async for typ, chunk in graph.astream(inputs, config, stream_mode=["messages", "
 
 LangGraph persists `state["messages"]` to Postgres after each node via `AsyncPostgresSaver`. Key: `config["configurable"]["thread_id"]` = `str(chat_id)`.
 
-On turn 2, the checkpointer restores full message history automatically. `load_memory` formats the last 5 turns into the system prompt. The orchestrator and synthesizer see full context.
+On turn 2, the checkpointer restores the full message history. The orchestrator and the synthesizer format the last 5 turns into their prompts.
 
 ```
 Turn 1: "How would Buffett evaluate Apple's moat?" → RAG subagent invoked
@@ -382,12 +393,12 @@ Turn 2: "Compare that to what he said about Coca-Cola in 1988."
 
 ## 8. Long-Term Memory
 
-`AsyncPostgresStore` under namespace `("users", user_id, "interests")`.
+`AsyncPostgresStore` with two namespaces: `("users", user_id, "interests")` has one item per ticker, and `("users", user_id, "profile")` has the item `meta` with name, preferences, topics and explicit memories. The prompts use only tracked companies and interests.
 
 | Operation | When | Method |
 |-----------|------|--------|
 | Read | `load_memory` node | `store.asearch(namespace, query=state["query"])` |
-| Write | `persist_assistant_turn` (Stage 10) | `store.aput` per new interest |
+| Write | background task of `persist_assistant_turn` (Stage 10) | `store.aput` per ticker and for `meta` |
 
 The `LongTermMemoryService` in `app/modules/chat_history/long_term/` reads the profile and exposes it via `GET /users/{id}/memory/long-term`.
 
@@ -399,20 +410,20 @@ The MCP server (`mcp_server/`) exposes tools in three groups:
 
 | Group | Tools | Data source |
 |-------|-------|-------------|
-| **RAG** | `search_buffett_letters` | Qdrant `buffett_letters` (hybrid: dense+BM25+ColBERT) |
+| **RAG** | `search_buffett_letters` | Qdrant `buffett_letters` (dense + BM25 candidates, ColBERT order) |
 | **Market** | `get_stock_info/price/history`, `get_income_statement/balance_sheet/cashflow`, `get_earnings_estimate`, `get_institutional_holders`, `get_insider_transactions`, `get_stock_news`, `lookup_ticker` | yfinance |
 | **Web** | `web_search`, `web_search_news`, `web_search_knowledge` | DuckDuckGo via SerpApi |
 | **UI** | All `*_ui` variants | Renders DataTable for Cursor / Claude Code only |
 
-Tools are filtered to each subagent by **tag** (`rag`, `market`, `web`) and **allowlist** in `mcp/allowlists.py`. UI tools (`ui` tag) are always excluded from LangGraph agents.
+Tools are filtered for each subagent by **tag** (`rag`, `market`, `web`). If the MCP client does not see tags, the name **allowlist** in `mcp/allowlists.py` applies. UI tools (`ui` tag) are always excluded from LangGraph agents.
 
-**Market tool cache:** `_wrap_market_tool` in `mcp/wrappers.py` wraps market tools with a Postgres TTL cache (1 hour). The wrapper extracts the ticker, checks `market_data_cache`, and calls the MCP tool only on miss.
+**Market tool cache:** `_wrap_market_tool` in `mcp/wrappers.py` wraps market tools with a Postgres TTL cache (1 hour). The key is the ticker plus the tool name and its other arguments, so a balance sheet and an income statement have different entries. The payload is the tool output as it is, so the agent sees the same content on a hit. Errors and empty results are not cached.
 
 ---
 
 ## 10. Observability (Langfuse)
 
-One trace per user message. The Langfuse `CallbackHandler` is passed in `config["callbacks"]` and automatically captures:
+One trace per user message, if the Langfuse keys are set in `.env` or in the environment. The Langfuse `CallbackHandler` is passed in `config["callbacks"]` and automatically captures:
 
 | Span type | What |
 |-----------|------|
@@ -423,7 +434,9 @@ One trace per user message. The Langfuse `CallbackHandler` is passed in `config[
 
 Trace metadata: `userId` = user UUID, `sessionId` = chat UUID, `trace_name` = `"zimshire_turn"`.
 
-A typical full-pipeline trace has ~46 observations. `langfuse_trace_id` is stored on every assistant `messages` row for audit.
+The SDK sends the events in the background; the app flushes them at shutdown. `langfuse_trace_id` is stored on every assistant `messages` row for audit.
+
+![Langfuse trace list](traces.png)
 
 ---
 
@@ -438,11 +451,10 @@ app/modules/agents/
     schemas.py        # OrchestratorPlan, SubagentPlanItem, SubagentResult
   runtime/
     service.py        # init_graph, close_graph, get_graph, get_store
-    mcp_client.py     # MultiServerMCPClient init/close/get_mcp_tools
+    mcp_client.py     # init_mcp_client: load the tools into the registry
     graph_factory.py  # build_checkpointer_and_store
-    observability.py  # wrap_node (no-op stub — CallbackHandler handles tracing)
   mcp/
-    registry.py       # ToolRegistry, matches_agent, get_registry
+    registry.py       # ToolRegistry, matches_agent
     allowlists.py     # AGENT_TOOL_ALLOWLIST, EXCLUDE_TAGS, AgentName
     wrappers.py       # get_agent_tools, _wrap_market_tool, format_tool_names_for_prompt
   pipeline/
@@ -450,6 +462,7 @@ app/modules/agents/
     planning.py       # orchestrator
     synthesis.py      # synthesizer
     safety.py         # output_guardrail, faithfulness_guardrail
+    turn_messages.py  # stable message ids of the current turn
     research/
       runner.py       # run_subagents
       react.py        # run_react_subagent, extract_artifacts

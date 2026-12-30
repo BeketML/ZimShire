@@ -1,6 +1,8 @@
 # ZimShire API Endpoints
 
-**13 HTTP endpoints.** Base URL: `http://localhost:8000`
+**13 HTTP endpoints**, four of them (`/debug/*`) only with `ENABLE_DEBUG_ENDPOINTS=true`. Base URL: `http://localhost:8000`
+
+There is no authentication. The caller sends `user_id`, and the API only checks that the chat belongs to it.
 
 All LLM orchestration, guardrails, and persistence happen server-side. Models are configured in `app/core/config.py` — clients do not pass model overrides.
 
@@ -59,6 +61,7 @@ Server generates `chat_id`; LangGraph uses `str(chat_id)` as `thread_id`.
   "user_id": "uuid",
   "chat_title": "Apple moat analysis",
   "model": "gpt-4o-mini",
+  "provider": "openai",
   "created_at": "2026-05-28T10:00:00Z",
   "updated_at": "2026-05-28T10:00:00Z"
 }
@@ -158,9 +161,9 @@ data: {"type":"token","content":"Warren Buffett has consistently"}
 data: {"type":"token","content":" emphasized that Apple's ecosystem…"}
 ```
 
-#### `replace` — guardrail rewrote streamed content
+#### `replace` — the streamed text is not the final answer
 
-Sent when output guardrail exhausted retries and replaced the answer. Client should discard all prior `token` events and display this content.
+Sent once, after the tokens, when the output guardrail rejected a draft (the content is the new draft or a safe fallback) or when the synthesis failed in the middle. The client must discard all earlier `token` events and show this content.
 
 ```
 data: {"type":"replace","content":"ZimShire can help you research companies…"}
@@ -176,8 +179,10 @@ Followed by `done` with `message_id: null`.
 
 #### `error` — unhandled exception
 
+The text is always the same. The reason is only in the server log.
+
 ```
-data: {"type":"error","detail":"graph run failed: …"}
+data: {"type":"error","detail":"The request failed. Please try again."}
 ```
 
 Followed by `done`.
@@ -199,10 +204,10 @@ Followed by `done`.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `message_id` | `uuid\|null` | Persisted assistant message ID; `null` if input was blocked |
-| `grounded` | `bool\|null` | `true` = grounded in letters; `false` = RAG ran but couldn't support claims; `null` = RAG not used |
+| `message_id` | `uuid\|null` | Persisted assistant message ID; `null` if the input was blocked or the turn failed |
+| `grounded` | `bool\|null` | `true` = grounded in letters; `false` = RAG ran but found nothing or the passages do not support the answer; `null` = nothing to check (RAG not used, or a fixed fallback text) |
 | `sources` | `array` | Letter citations; empty when `grounded` is `false` or `null` |
-| `langfuse_trace_id` | `string` | Langfuse trace ID; always present |
+| `langfuse_trace_id` | `string` | Langfuse trace ID, or `local-<uuid>` when tracing is off |
 | `cache_hit` | `bool` | `true` when semantic cache served the answer |
 
 ### Typical stream sequence
@@ -245,16 +250,25 @@ curl -N -X POST http://localhost:8000/chats/CHAT_ID/messages \
 
 ## `GET /users/{user_id}/memory/long-term`
 
+**Query params:** `?query=` (optional, orders the interests by similarity)
+
 **Response `200`**
 ```json
 {
   "user_id": "uuid",
+  "search_query": "",
   "profile": {
+    "name": "Alice",
+    "surname": "Smith",
     "tracked_companies": ["AAPL", "KO"],
     "research_interests": ["economic moats", "capital allocation"],
+    "topics": [],
     "preferences": {},
     "explicit_memories": []
-  }
+  },
+  "raw_store_items": [{"namespace": "users/uuid/interests", "key": "AAPL", "value": {"company": "AAPL"}}],
+  "interests_count": 1,
+  "has_profile_meta": true
 }
 ```
 
@@ -267,7 +281,7 @@ curl -N -X POST http://localhost:8000/chats/CHAT_ID/messages \
 
 ## `GET /users/{user_id}/chats/{chat_id}/memory/short-term`
 
-**Query params:** `?limit_turn_pairs=5` (1–20)
+**Query params:** `?limit_turn_pairs=10` (1–50)
 
 **Response `200`**
 ```json
@@ -275,7 +289,10 @@ curl -N -X POST http://localhost:8000/chats/CHAT_ID/messages \
   "user_id": "uuid",
   "chat_id": "uuid",
   "thread_id": "uuid",
-  "turn_pairs": [{"human": "…", "assistant": "…"}],
+  "all_turn_pairs": [{"index": 1, "human": "…", "assistant": "…"}],
+  "total_turns": 1,
+  "recent_turn_pairs": [{"index": 1, "human": "…", "assistant": "…"}],
+  "context_window": 10,
   "formatted": "User: …\nAssistant: …",
   "message_count": 2
 }
@@ -293,13 +310,13 @@ curl -N -X POST http://localhost:8000/chats/CHAT_ID/messages \
 
 **Response `200`** `{"status":"ok","postgres":"ok","qdrant":"ok","mcp":"ok"}`
 
-**Response `503`** `{"status":"degraded","postgres":"ok","qdrant":"ok","mcp":"error: …"}`
+**Response `503`** `{"status":"degraded","postgres":"ok","qdrant":"ok","mcp":"error"}` — the reason is only in the server log
 
 ---
 
 ## `GET /debug/semantic-cache`
 
-Read-only view of semantic cache entries.
+Read-only view of semantic cache entries. All `/debug/*` endpoints return `404` unless `ENABLE_DEBUG_ENDPOINTS=true`: they show data of all users.
 
 **Query params:** `?limit=50` (1–500)
 
@@ -318,7 +335,7 @@ Read-only view of market data TTL cache.
 
 **Response `200`** — array of:
 ```json
-{"id":"uuid","ticker":"AAPL","data_type":"info","fetched_at":"2026-05-28T10:00:00Z","expires_at":"2026-05-28T11:00:00Z"}
+{"id":"uuid","ticker":"AAPL","data_type":"get_balance_sheet:{\"quarterly\": true}","fetched_at":"2026-05-28T10:00:00Z","expires_at":"2026-05-28T11:00:00Z"}
 ```
 
 ---

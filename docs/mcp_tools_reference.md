@@ -15,13 +15,6 @@ registered on the **ZimShire** FastMCP server and is accessible via:
 | Essential | Core to ZimShire's Buffett-first research mission; orchestrator should use freely |
 | Useful | Situationally valuable; worth registering but called less often |
 | UI only | Renders an interactive widget for IDE clients (Cursor / Claude Code); never call from LangGraph agent |
-| Overkill / Avoid | Conflicts with Buffett philosophy, ZimShire policy, or output guardrail; risk of triggering safety violations |
-
-**Important note on Overkill tools:** Tools marked Overkill should either not be registered with the
-orchestrator at all, or be excluded from the tool list passed to `create_react_agent`. If the
-orchestrator calls `get_analyst_targets` or `get_recommendations` and the data flows into
-`collected_context`, the output guardrail will likely block the response as a safety violation.
-Keep these tools available for MCP clients (Cursor) but hidden from the LangGraph agent.
 
 ---
 
@@ -83,8 +76,8 @@ flowchart TB
 #### `search_buffett_letters` — Essential
 
 Hybrid RAG search over Warren Buffett shareholder letters (1977–2024) stored in Qdrant.
-Retrieval uses dense embeddings (LiteLLM) + sparse BM25 prefetch with RRF fusion,
-reranked by ColBERT late-interaction multivectors inside Qdrant.
+Retrieval takes candidates from dense embeddings (LiteLLM) and sparse BM25,
+then orders them with ColBERT late-interaction multivectors inside Qdrant.
 
 **Purpose:** Retrieve passages from Buffett's letters that are semantically relevant to a query.
 This is the single most important tool in ZimShire — every answer should attempt to ground
@@ -102,14 +95,15 @@ narrow to a specific era (e.g. "what did he say about banks in 1990").
 | `top_k` | `int` | `5` | Number of results to return |
 | `letter_years_filter` | `list[int] \| None` | `None` | Filter to specific years, e.g. `[1990, 1991]` |
 
-**Output** — `list[dict]`
+**Output** — `list[dict]` (example values)
 
 ```json
 [
   {
     "letter_year": 1998,
     "passage_snippet": "We look for businesses with durable competitive advantages...",
-    "similarity_score": 0.872,
+    "similarity_score": 0.472,
+    "rerank_score": 18.2,
     "qdrant_point_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
     "chunk_index": 3,
     "source_file": "1998.txt"
@@ -613,7 +607,7 @@ Re-run examples locally:
 
 ```bash
 # Edit TICKER at top of scripts/test_market_tools.py, then:
-venv\Scripts\python.exe scripts\test_market_tools.py
+python scripts/test_market_tools.py
 ```
 
 ---
@@ -742,7 +736,8 @@ UI tools accept the same parameters as their data counterparts.
 
 ## Tools exposed to LangGraph orchestrator
 
-Only these tools should be passed to `create_react_agent` via `build_tools_with_accumulator`.
+`app/modules/agents/mcp/wrappers.py` gives each subagent only its own tools from this list. The market
+agent gets `lookup_ticker` and the tools for the planned `data_type`.
 
 ```python
 ORCHESTRATOR_TOOLS = [
@@ -774,4 +769,4 @@ ORCHESTRATOR_TOOLS = [
 ## Related documents
 
 - [agent_architecture.md](agent_architecture.md) — LangGraph graph nodes, subagent tools, grounding flow
-- [db_schema_reference.md](db_schema_reference.md) — full project layout and service boundaries
+- [db_schema_reference.md](db_schema_reference.md) — PostgreSQL tables and the Qdrant collection

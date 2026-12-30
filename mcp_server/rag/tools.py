@@ -35,7 +35,7 @@ def search_buffett_letters(
 ) -> list[dict]:
     """Search Buffett shareholder letters using hybrid RAG.
 
-    Retrieval: dense (text-embedding-3-small) + sparse (BM25) prefetch with RRF.
+    Retrieval: dense (text-embedding-3-small) + sparse (BM25) prefetch.
     Reranking: ColBERT late interaction multivector (answerdotai/answerai-colbert-small-v1) inside Qdrant.
     """
     _ensure_rag()
