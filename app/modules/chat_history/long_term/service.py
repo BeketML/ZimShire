@@ -154,12 +154,12 @@ class LongTermMemoryService:
         if extraction.preferences or extraction.research_topics or extraction.explicit_memories:
             try:
                 meta_ns = ("users", user_id, "profile")
-                existing_items = await self._store.asearch(meta_ns, query="preferences", limit=1)
-                existing: dict = {}
-                for it in existing_items:
-                    existing = it.value or {}
+                item = await self._store.aget(meta_ns, "meta")
+                existing: dict = (item.value if item else None) or {}
 
-                merged_preferences = {**existing.get("preferences", {}), **extraction.preferences}
+                # The model returns null for "no preference in this turn"
+                new_preferences = {k: v for k, v in extraction.preferences.items() if v is not None}
+                merged_preferences = {**existing.get("preferences", {}), **new_preferences}
                 merged_topics = list(set(existing.get("topics", []) + extraction.research_topics))
                 merged_memories = list(set(existing.get("explicit_memories", []) + extraction.explicit_memories))
 
@@ -167,6 +167,7 @@ class LongTermMemoryService:
                     meta_ns,
                     key="meta",
                     value={
+                        **existing,  # keeps name and surname
                         "preferences": merged_preferences,
                         "topics": merged_topics,
                         "explicit_memories": merged_memories,
