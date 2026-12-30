@@ -1,8 +1,9 @@
 """Long-term memory service — reads/writes user profile in AsyncPostgresStore."""
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from langgraph.store.base import BaseStore
 
@@ -48,8 +49,9 @@ class LongTermMemoryService:
 
     async def load_profile_with_raw(self, user_id: str, query: str = "") -> tuple[UserProfile, list[dict]]:
         """Load profile + ALL raw store items (bypasses vector search via direct SQL)."""
-        from app.core.database import AsyncSessionLocal
         from sqlalchemy import text
+
+        from app.core.database import AsyncSessionLocal
 
         profile = await self.load_profile(user_id, query)
         raw: list[dict] = []
@@ -62,11 +64,13 @@ class LongTermMemoryService:
                 )
                 for row in result.fetchall():
                     ns_suffix = row[0].split(".")[-1]
-                    raw.append({
-                        "namespace": f"users/{user_id}/{ns_suffix}",
-                        "key": row[1],
-                        "value": row[2] if isinstance(row[2], dict) else {},
-                    })
+                    raw.append(
+                        {
+                            "namespace": f"users/{user_id}/{ns_suffix}",
+                            "key": row[1],
+                            "value": row[2] if isinstance(row[2], dict) else {},
+                        }
+                    )
         except Exception as exc:
             logger.warning("load_profile_with_raw SQL failed for user %s: %s", user_id, exc)
         return profile, raw
@@ -88,7 +92,7 @@ class LongTermMemoryService:
                     "preferences": {},
                     "explicit_memories": [],
                     "topics": [],
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(UTC).isoformat(),
                 },
             )
         except Exception as exc:
@@ -114,7 +118,7 @@ class LongTermMemoryService:
                         value={
                             "company": ticker,
                             "interest": user_query,
-                            "last_seen": datetime.now(timezone.utc).isoformat(),
+                            "last_seen": datetime.now(UTC).isoformat(),
                         },
                     )
                 except Exception as exc:
@@ -135,7 +139,7 @@ class LongTermMemoryService:
             return
 
         # Persist tickers
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for ticker in extraction.tickers:
             try:
                 await self._store.aput(
@@ -150,12 +154,12 @@ class LongTermMemoryService:
         if extraction.preferences or extraction.research_topics or extraction.explicit_memories:
             try:
                 meta_ns = ("users", user_id, "profile")
-                existing_items = await self._store.asearch(meta_ns, query="preferences", limit=1)
-                existing: dict = {}
-                for it in existing_items:
-                    existing = it.value or {}
+                item = await self._store.aget(meta_ns, "meta")
+                existing: dict = (item.value if item else None) or {}
 
-                merged_preferences = {**existing.get("preferences", {}), **extraction.preferences}
+                # The model returns null for "no preference in this turn"
+                new_preferences = {k: v for k, v in extraction.preferences.items() if v is not None}
+                merged_preferences = {**existing.get("preferences", {}), **new_preferences}
                 merged_topics = list(set(existing.get("topics", []) + extraction.research_topics))
                 merged_memories = list(set(existing.get("explicit_memories", []) + extraction.explicit_memories))
 
@@ -163,6 +167,7 @@ class LongTermMemoryService:
                     meta_ns,
                     key="meta",
                     value={
+                        **existing,  # keeps name and surname
                         "preferences": merged_preferences,
                         "topics": merged_topics,
                         "explicit_memories": merged_memories,

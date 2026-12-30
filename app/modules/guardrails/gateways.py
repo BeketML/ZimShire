@@ -1,4 +1,5 @@
 """Guardrail log gateway — callable from graph nodes without injected session."""
+
 from __future__ import annotations
 
 import logging

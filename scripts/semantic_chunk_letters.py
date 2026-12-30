@@ -62,20 +62,21 @@ logger = logging.getLogger("semantic_chunk")
 # Local model used only for boundary detection (not stored in Qdrant).
 # BAAI/bge-small-en-v1.5 is 33M params, fast, strong at sentence similarity
 # on the MTEB benchmark — outperforms all-MiniLM-L6-v2 for this task.
-DEFAULT_LOCAL_MODEL   = "BAAI/bge-small-en-v1.5"
-DEFAULT_THRESHOLD     = 0.65   # raised from 0.50 — gives more coherent topic chunks
-DEFAULT_MIN_TOKENS    = 100    # merge chunks shorter than this
-DEFAULT_MAX_TOKENS    = 800    # split chunks longer than this
-DEFAULT_OVERLAP_TOKENS = 50   # tokens from end of prev chunk prepended to next
-DEFAULT_BATCH_SIZE    = 128    # sentences per fastembed batch
-ENCODING_NAME         = "cl100k_base"
-MIN_LETTER_CHARS      = 300
+DEFAULT_LOCAL_MODEL = "BAAI/bge-small-en-v1.5"
+DEFAULT_THRESHOLD = 0.65  # raised from 0.50 — gives more coherent topic chunks
+DEFAULT_MIN_TOKENS = 100  # merge chunks shorter than this
+DEFAULT_MAX_TOKENS = 800  # split chunks longer than this
+DEFAULT_OVERLAP_TOKENS = 50  # tokens from end of prev chunk prepended to next
+DEFAULT_BATCH_SIZE = 128  # sentences per fastembed batch
+ENCODING_NAME = "cl100k_base"
+MIN_LETTER_CHARS = 300
 
 # Pre-load tokenizer once
 _enc = tiktoken.get_encoding(ENCODING_NAME)
 
 
 # ── Token counting ─────────────────────────────────────────────────────────────
+
 
 def count_tokens(text: str) -> int:
     return len(_enc.encode(text))
@@ -127,6 +128,7 @@ def split_sentences(text: str) -> list[str]:
 
 # ── Embedding ──────────────────────────────────────────────────────────────────
 
+
 def load_model(model_name: str) -> TextEmbedding:
     logger.info("Loading local embedding model: %s", model_name)
     return TextEmbedding(model_name=model_name)
@@ -151,6 +153,7 @@ def embed_sentences(
 
 # ── Semantic breakpoints ───────────────────────────────────────────────────────
 
+
 def find_breakpoints(embeddings: np.ndarray, threshold: float) -> list[int]:
     """Return sentence indices where a new chunk should start (0 always included).
 
@@ -170,6 +173,7 @@ def find_breakpoints(embeddings: np.ndarray, threshold: float) -> list[int]:
 
 
 # ── Chunk assembly ─────────────────────────────────────────────────────────────
+
 
 def assemble_chunks(sentences: list[str], breakpoints: list[int]) -> list[str]:
     """Group sentences into raw text chunks at the given breakpoints."""
@@ -232,6 +236,7 @@ def split_long_chunks(chunks: list[str], max_tokens: int) -> list[str]:
 
 # ── Overlap ────────────────────────────────────────────────────────────────────
 
+
 def apply_overlap(chunks: list[str], overlap_tokens: int) -> list[dict[str, str]]:
     """Prepend the last `overlap_tokens` tokens of chunk[i-1] to chunk[i].
 
@@ -258,23 +263,28 @@ def apply_overlap(chunks: list[str], overlap_tokens: int) -> list[dict[str, str]
     result: list[dict[str, str]] = []
     for i, chunk in enumerate(chunks):
         if i == 0 or overlap_tokens <= 0:
-            result.append({
-                "text": chunk,
-                "core_text": chunk,
-                "overlap_prefix": "",
-            })
+            result.append(
+                {
+                    "text": chunk,
+                    "core_text": chunk,
+                    "overlap_prefix": "",
+                }
+            )
         else:
             prefix = last_n_tokens(chunks[i - 1], overlap_tokens)
             full_text = prefix + " " + chunk if prefix else chunk
-            result.append({
-                "text": full_text,
-                "core_text": chunk,
-                "overlap_prefix": prefix,
-            })
+            result.append(
+                {
+                    "text": full_text,
+                    "core_text": chunk,
+                    "overlap_prefix": prefix,
+                }
+            )
     return result
 
 
 # ── Per-file processing ────────────────────────────────────────────────────────
+
 
 def extract_year(filepath: Path) -> int:
     match = re.search(r"\b(19|20)\d{2}\b", filepath.stem)
@@ -308,7 +318,10 @@ def process_file(
         approx_chunks = max(1, int(total_tokens / ((min_tokens + max_tokens) / 2)))
         logger.info(
             "DRY-RUN %s | %d sentences | ~%d tokens | ~%d chunks (estimated)",
-            filepath.name, len(sentences), total_tokens, approx_chunks,
+            filepath.name,
+            len(sentences),
+            total_tokens,
+            approx_chunks,
         )
         return []
 
@@ -328,7 +341,11 @@ def process_file(
     total = len(overlapped)
     logger.info(
         "%s | %d breakpoints -> %d raw -> %d final chunks (overlap=%d tokens)",
-        filepath.name, len(breakpoints) - 1, len(raw_chunks), total, overlap_tokens,
+        filepath.name,
+        len(breakpoints) - 1,
+        len(raw_chunks),
+        total,
+        overlap_tokens,
     )
 
     # Build char offset map for citation / debugging
@@ -339,35 +356,38 @@ def process_file(
         if not core.strip():
             continue
 
-        output.append({
-            # "text" is what gets embedded and stored in Qdrant
-            # It includes the overlap prefix so retrieval always has context.
-            "text": item["text"],
-            "metadata": {
-                "year": year,
-                "chunk_index": idx,
-                "total_chunks": total,
-                "source_file": filepath.name,
-                "chunk_method": "semantic",
-                "threshold": threshold,
-                "local_model": DEFAULT_LOCAL_MODEL,
-                "overlap_tokens": overlap_tokens,
-                # core_text is the authoritative passage for citation display;
-                # strip the overlap prefix before showing to the user.
-                "core_text": core,
-                "overlap_prefix": item["overlap_prefix"],
-                # char_offset points into the *original* letter text for debugging.
-                "char_offset": char_offset,
-                "core_tokens": count_tokens(core),
-                "total_tokens": count_tokens(item["text"]),
-            },
-        })
+        output.append(
+            {
+                # "text" is what gets embedded and stored in Qdrant
+                # It includes the overlap prefix so retrieval always has context.
+                "text": item["text"],
+                "metadata": {
+                    "year": year,
+                    "chunk_index": idx,
+                    "total_chunks": total,
+                    "source_file": filepath.name,
+                    "chunk_method": "semantic",
+                    "threshold": threshold,
+                    "local_model": DEFAULT_LOCAL_MODEL,
+                    "overlap_tokens": overlap_tokens,
+                    # core_text is the authoritative passage for citation display;
+                    # strip the overlap prefix before showing to the user.
+                    "core_text": core,
+                    "overlap_prefix": item["overlap_prefix"],
+                    # char_offset points into the *original* letter text for debugging.
+                    "char_offset": char_offset,
+                    "core_tokens": count_tokens(core),
+                    "total_tokens": count_tokens(item["text"]),
+                },
+            }
+        )
         char_offset += len(core) + 1  # +1 for the space between chunks
 
     return output
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -445,10 +465,12 @@ def main() -> None:
         sys.exit(1)
 
     logger.info(
-        "Config: threshold=%.2f  min_tokens=%d  max_tokens=%d  "
-        "overlap_tokens=%d  batch=%d  model=%s",
-        args.threshold, args.min_tokens, args.max_tokens,
-        args.overlap_tokens, args.batch_size,
+        "Config: threshold=%.2f  min_tokens=%d  max_tokens=%d  overlap_tokens=%d  batch=%d  model=%s",
+        args.threshold,
+        args.min_tokens,
+        args.max_tokens,
+        args.overlap_tokens,
+        args.batch_size,
         "none (dry-run)" if args.dry_run else args.model,
     )
     logger.info("Files: %d letters in %s", len(txt_files), letters_dir)

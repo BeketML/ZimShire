@@ -1,4 +1,5 @@
-"""Tool wrappers — cache-first market wrapper + Langfuse tracing wrapper."""
+"""Tool selection per agent, and the cache-first wrapper for market tools."""
+
 from __future__ import annotations
 
 import json
@@ -22,34 +23,38 @@ def _filter_market_by_data_type(names: set[str], data_type: str | None) -> set[s
     return names & allowed
 
 
-def _wrap_market_tool(tool: BaseTool, data_type: str) -> BaseTool:
+def _cache_key(tool_name: str, kwargs: dict[str, Any]) -> str:
+    """One entry per tool and arguments: a balance sheet is not an income statement."""
+    args = {k: v for k, v in kwargs.items() if k != "ticker"}
+    return f"{tool_name}:{json.dumps(args, sort_keys=True, default=str)}"
+
+
+def _has_data(result: Any) -> bool:
+    """True for non-empty JSON. A tool error comes back as plain text and must not be cached."""
+    if isinstance(result, list):
+        result = "".join(block.get("text", "") for block in result if isinstance(block, dict))
+    try:
+        return bool(json.loads(result))
+    except (TypeError, ValueError):
+        return False
+
+
+def _wrap_market_tool(tool: BaseTool) -> BaseTool:
     async def _cached_invoke(**kwargs: Any) -> Any:
         ticker = kwargs.get("ticker")
-        if isinstance(ticker, str) and ticker:
-            cached = await lookup_market(ticker, data_type)
-            if cached is not None:
-                return cached
+        if not isinstance(ticker, str) or not ticker.strip():
+            return await tool.ainvoke(kwargs)
+
+        ticker = ticker.strip().upper()
+        key = _cache_key(tool.name, kwargs)
+        cached = await lookup_market(ticker, key)
+        if cached is not None:
+            return cached["content"]
+
         result = await tool.ainvoke(kwargs)
-        parsed = result
-        if isinstance(result, str):
-            try:
-                parsed = json.loads(result)
-            except (json.JSONDecodeError, ValueError):
-                pass
-        elif isinstance(result, list):
-            for block in result:
-                if isinstance(block, dict) and block.get("type") == "text":
-                    try:
-                        parsed = json.loads(block["text"])
-                    except (json.JSONDecodeError, ValueError):
-                        pass
-                    break
-        if isinstance(ticker, str) and ticker and isinstance(parsed, dict) and parsed:
-            try:
-                await store_market(ticker, data_type, parsed)
-                logger.info("store_market(%s, %s) OK", ticker, data_type)
-            except Exception as exc:
-                logger.warning("store_market(%s) failed: %s", ticker, exc)
+        if _has_data(result):
+            # Store the tool output as it is, so the agent sees the same content on a cache hit.
+            await store_market(ticker, key, {"content": result})
         return result
 
     if isinstance(tool, StructuredTool):
@@ -67,7 +72,6 @@ def get_agent_tools(
     agent: AgentName,
     *,
     data_type: str | None = None,
-    wrap_market_cache: bool = True,
 ) -> list[BaseTool]:
     tools = get_all_tools()
     matched = [t for name, t in tools.items() if matches_agent(name, t, agent)]
@@ -75,9 +79,7 @@ def get_agent_tools(
     if agent == "market":
         allowed_names = _filter_market_by_data_type({t.name for t in matched}, data_type)
         matched = [t for t in matched if t.name in allowed_names]
-        if wrap_market_cache and data_type:
-            dt = data_type
-            matched = [_wrap_market_tool(t, dt) for t in matched]
+        matched = [_wrap_market_tool(t) for t in matched]
 
     if not matched:
         logger.warning("No MCP tools matched agent=%s data_type=%s", agent, data_type)

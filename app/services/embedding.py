@@ -1,4 +1,5 @@
 """Async text embeddings via LiteLLM gateway (text-embedding-3-small)."""
+
 from __future__ import annotations
 
 import httpx

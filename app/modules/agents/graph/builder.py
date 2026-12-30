@@ -10,10 +10,11 @@ Topology:
   orchestrator → run_subagents
   run_subagents → synthesizer
   synthesizer → output_guardrail
-  output_guardrail →[retry, retry_count < max_retries]→ synthesizer
+  output_guardrail →[retry]→ synthesizer
   output_guardrail →[proceed]→ faithfulness_guardrail
   faithfulness_guardrail → END
 """
+
 from __future__ import annotations
 
 from functools import partial
@@ -38,6 +39,8 @@ from app.modules.agents.pipeline import (
     semantic_cache_check,
     synthesizer,
 )
+
+
 def build_graph(checkpointer: BaseCheckpointSaver, store: BaseStore):
     builder = StateGraph(ZimShireState)
 

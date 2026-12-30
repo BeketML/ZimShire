@@ -27,7 +27,7 @@ export default function GroundedBadge({ grounded }: Props) {
   return (
     <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-navy-700/60 text-cream-600 border border-navy-600/40">
       <span>—</span>
-      <span>Market / web sources</span>
+      <span>Letters not used</span>
     </span>
   )
 }

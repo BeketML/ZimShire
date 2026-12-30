@@ -83,13 +83,15 @@ def load_and_validate(path: Path) -> tuple[list[dict[str, Any]], int]:
             skipped += 1
             continue
 
-        records.append({
-            "text": text,
-            "year": int(year),
-            "chunk_index": int(chunk_index),
-            "total_chunks": meta.get("total_chunks"),
-            "source_file": meta.get("source_file"),
-        })
+        records.append(
+            {
+                "text": text,
+                "year": int(year),
+                "chunk_index": int(chunk_index),
+                "total_chunks": meta.get("total_chunks"),
+                "source_file": meta.get("source_file"),
+            }
+        )
 
     return records, skipped
 
@@ -142,7 +144,10 @@ def encode_colbert_batch(
 ) -> list[list[list[float]]]:
     """Returns a multivector per document: list[tokens x dim]."""
     results = list(encoder.embed(texts))
-    return [r.tolist() if isinstance(r, np.ndarray) else [v.tolist() if isinstance(v, np.ndarray) else list(v) for v in r] for r in results]
+    return [
+        r.tolist() if isinstance(r, np.ndarray) else [v.tolist() if isinstance(v, np.ndarray) else list(v) for v in r]
+        for r in results
+    ]
 
 
 async def ensure_collection(
@@ -165,7 +170,8 @@ async def ensure_collection(
             if dense_ok and multi_ok and sparse_ok:
                 logger.info(
                     "Collection '%s' already has correct config (dense=%d + sparse BM25 + multi ColBERT)",
-                    collection, embed_dim,
+                    collection,
+                    embed_dim,
                 )
                 return
         if not recreate:
@@ -178,7 +184,9 @@ async def ensure_collection(
 
     logger.info(
         "Creating collection '%s' (dense=%d cosine | sparse BM25 IDF | multi ColBERT %d cosine MAX_SIM)",
-        collection, embed_dim, settings.colbert_embedding_dim,
+        collection,
+        embed_dim,
+        settings.colbert_embedding_dim,
     )
     await qdrant.create_collection(
         collection_name=collection,
@@ -228,7 +236,10 @@ async def run(
     years = sorted({r["year"] for r in records})
     logger.info(
         "Loaded %d chunks  skipped=%d  years=%d-%d",
-        len(records), skipped, years[0], years[-1],
+        len(records),
+        skipped,
+        years[0],
+        years[-1],
     )
 
     if dry_run:
@@ -281,24 +292,31 @@ async def run(
                     },
                 )
                 for r, dense_vec, sparse_vec, multi_vec in zip(
-                    batch, dense_vectors, sparse_vectors, multi_vectors
+                    batch, dense_vectors, sparse_vectors, multi_vectors, strict=True
                 )
             ]
 
             await qdrant.upsert(collection_name=settings.qdrant_collection, points=points)
             logger.info(
                 "Upserted %d/%d (batch %d–%d)",
-                i + len(batch), total, i, i + len(batch) - 1,
+                i + len(batch),
+                total,
+                i,
+                i + len(batch) - 1,
             )
 
     logger.info(
         "Done: %d points -> '%s'  %.1fs",
-        total, settings.qdrant_collection, time.time() - started,
+        total,
+        settings.qdrant_collection,
+        time.time() - started,
     )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Upload letter chunks JSON to Qdrant (dense + sparse BM25 + ColBERT multi)")
+    parser = argparse.ArgumentParser(
+        description="Upload letter chunks JSON to Qdrant (dense + sparse BM25 + ColBERT multi)"
+    )
     parser.add_argument(
         "--chunks-json",
         type=Path,

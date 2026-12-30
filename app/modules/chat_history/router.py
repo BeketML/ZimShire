@@ -1,4 +1,5 @@
 """HTTP endpoints for inspecting short-term and long-term memory."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -99,7 +100,9 @@ class ShortTermMemoryResponse(BaseModel):
 async def get_short_term_memory(
     user_id: UUID,
     chat_id: UUID,
-    limit_turn_pairs: int = Query(default=10, ge=1, le=50, description="How many recent pairs to show as agent context"),
+    limit_turn_pairs: int = Query(
+        default=10, ge=1, le=50, description="How many recent pairs to show as agent context"
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> ShortTermMemoryResponse:
     chat = await get_chat(db, chat_id)
@@ -115,8 +118,7 @@ async def get_short_term_memory(
     # All pairs ever in this chat
     all_ctx = _short_term_svc._extract(messages, limit=9999)
     all_pairs = [
-        TurnPairSchema(index=i, human=p.human, assistant=p.assistant)
-        for i, p in enumerate(all_ctx.turn_pairs, start=1)
+        TurnPairSchema(index=i, human=p.human, assistant=p.assistant) for i, p in enumerate(all_ctx.turn_pairs, start=1)
     ]
 
     # Recent N pairs (what the agent uses)

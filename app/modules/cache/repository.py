@@ -1,4 +1,5 @@
 """Compatibility re-export — split into market_cache_repo and semantic_cache_repo."""
+
 from app.models.models import MarketDataCache, SemanticCache  # noqa: F401
 from app.modules.cache.market_cache_repo import (
     get_valid_market,

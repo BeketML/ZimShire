@@ -1,4 +1,5 @@
 """Strategy registry for subagent dispatch — add new subagents here only."""
+
 from __future__ import annotations
 
 from typing import Protocol

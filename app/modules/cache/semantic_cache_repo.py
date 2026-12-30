@@ -1,7 +1,8 @@
 """Semantic cache repository — pgvector cosine similarity."""
+
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import bindparam, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +12,7 @@ from app.core.config import settings
 from app.models.models import SemanticCache
 
 
-async def find_similar(
-    session: AsyncSession, *, embedding: list[float]
-) -> tuple[SemanticCache, float] | None:
+async def find_similar(session: AsyncSession, *, embedding: list[float]) -> tuple[SemanticCache, float] | None:
     stmt = text(
         """
         SELECT id,
@@ -35,9 +34,7 @@ async def find_similar(
     return cache_row, float(row.similarity)
 
 
-async def list_semantic(
-    session: AsyncSession, *, limit: int = 50
-) -> list[SemanticCache]:
+async def list_semantic(session: AsyncSession, *, limit: int = 50) -> list[SemanticCache]:
     rows = await session.scalars(
         select(SemanticCache).order_by(SemanticCache.expires_at.desc().nullslast()).limit(limit)
     )
@@ -46,9 +43,7 @@ async def list_semantic(
 
 async def bump_hit(session: AsyncSession, cache_id) -> None:
     await session.execute(
-        update(SemanticCache)
-        .where(SemanticCache.id == cache_id)
-        .values(hit_count=SemanticCache.hit_count + 1)
+        update(SemanticCache).where(SemanticCache.id == cache_id).values(hit_count=SemanticCache.hit_count + 1)
     )
 
 
@@ -63,7 +58,7 @@ async def insert_semantic(
 ) -> None:
     if ttl is None:
         ttl = settings.semantic_cache_ttl
-    expires = datetime.now(timezone.utc) + ttl if ttl else None
+    expires = datetime.now(UTC) + ttl if ttl else None
     row = SemanticCache(
         query_embedding=embedding,
         original_query=original_query,

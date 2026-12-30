@@ -1,4 +1,5 @@
 """Debug / inspect endpoints — read-only views into cache and per-chat logs."""
+
 from __future__ import annotations
 
 from datetime import datetime

@@ -27,10 +27,10 @@ async def web_search_ui(query: str, max_results: int = 5) -> PrefabApp:
         with Column():
             DataTable(
                 columns=[
-                    DataTableColumn(key="title",   header="Title"),
-                    DataTableColumn(key="url",     header="URL"),
+                    DataTableColumn(key="title", header="Title"),
+                    DataTableColumn(key="url", header="URL"),
                     DataTableColumn(key="snippet", header="Snippet"),
-                    DataTableColumn(key="date",    header="Date", sortable=True),
+                    DataTableColumn(key="date", header="Date", sortable=True),
                 ],
                 rows=results,
                 search=True,
@@ -54,11 +54,11 @@ async def web_search_news_ui(
         with Column():
             DataTable(
                 columns=[
-                    DataTableColumn(key="title",   header="Title"),
-                    DataTableColumn(key="source",  header="Source",  sortable=True),
-                    DataTableColumn(key="date",    header="Date",    sortable=True),
+                    DataTableColumn(key="title", header="Title"),
+                    DataTableColumn(key="source", header="Source", sortable=True),
+                    DataTableColumn(key="date", header="Date", sortable=True),
                     DataTableColumn(key="snippet", header="Snippet"),
-                    DataTableColumn(key="url",     header="URL"),
+                    DataTableColumn(key="url", header="URL"),
                 ],
                 rows=results,
                 search=True,
@@ -89,7 +89,7 @@ async def web_search_knowledge_ui(query: str) -> PrefabApp:
                         if fact_rows:
                             DataTable(
                                 columns=[
-                                    DataTableColumn(key="key",   header="Fact"),
+                                    DataTableColumn(key="key", header="Fact"),
                                     DataTableColumn(key="value", header="Value"),
                                 ],
                                 rows=fact_rows,

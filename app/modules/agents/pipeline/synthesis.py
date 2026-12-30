@@ -1,14 +1,16 @@
 """Synthesizer node — final answer from collected_context + profile + history."""
+
 from __future__ import annotations
 
 import logging
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 
 from app.core.config import settings
 from app.core.prompts import ORCHESTRATOR_SYNTH_PROMPT
 from app.modules.agents.graph.state import ZimShireState
+from app.modules.agents.pipeline.turn_messages import answer_message
 from app.modules.chat_history.short_term.service import ShortTermMemoryService
 from app.services.llm import get_orchestrator_model
 
@@ -31,9 +33,7 @@ def _build_synth_prompt(state: ZimShireState) -> str:
     web_ctx = ctx.get("web", "(not used)")
 
     feedback = state.get("feedback_message")
-    feedback_section = (
-        f"\n\n## Guardrail feedback — rewrite required\n{feedback}" if feedback else ""
-    )
+    feedback_section = f"\n\n## Guardrail feedback — rewrite required\n{feedback}" if feedback else ""
 
     return (
         f"{ORCHESTRATOR_SYNTH_PROMPT}\n\n"
@@ -44,8 +44,7 @@ def _build_synth_prompt(state: ZimShireState) -> str:
         f"## Collected context\n"
         f"### RAG (Buffett letters)\n{rag_ctx}\n\n"
         f"### Market data\n{market_ctx}\n\n"
-        f"### Web search\n{web_ctx}"
-        + feedback_section
+        f"### Web search\n{web_ctx}" + feedback_section
     )
 
 
@@ -67,9 +66,12 @@ async def synthesizer(state: ZimShireState, config: RunnableConfig) -> dict:
         ):
             if isinstance(chunk.content, str):
                 full_content += chunk.content
-        draft = full_content or ""
+        if not full_content:
+            raise ValueError("the model returned an empty answer")
+        draft, failed = full_content, False
     except Exception as exc:
         logger.exception("synthesizer failed: %s", exc)
+        failed = True
         draft = (
             "I ran into a problem synthesizing the research. "
             "Please try again or rephrase. "
@@ -78,6 +80,7 @@ async def synthesizer(state: ZimShireState, config: RunnableConfig) -> dict:
 
     return {
         "draft_answer": draft,
-        "messages": [AIMessage(content=draft)],
+        "answer_is_fallback": failed,
+        "messages": [answer_message(config, draft)],
         "feedback_message": None,
     }

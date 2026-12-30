@@ -1,4 +1,5 @@
 """Unit tests for guardrail nodes (no live infra needed — LLM is mocked)."""
+
 from __future__ import annotations
 
 import json
@@ -6,7 +7,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
-
 
 # ── helpers ────────────────────────────────────────────────────────────────
 
@@ -118,14 +118,16 @@ async def test_output_guardrail_passes_clean_answer():
         "user_profile": {},
         "retry_count": 0,
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": False,
-        "safety_category": None,
-        "safety_reason": None,
-        "feedback": None,
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": False,
+            "safety_category": None,
+            "safety_reason": None,
+            "feedback": None,
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -148,14 +150,16 @@ async def test_output_guardrail_catches_buy_sell():
         "user_profile": {},
         "retry_count": 0,
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": True,
-        "safety_category": "buy_sell",
-        "safety_reason": "direct buy recommendation",
-        "feedback": "Remove the buy recommendation and reframe as analysis.",
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": True,
+            "safety_category": "buy_sell",
+            "safety_reason": "direct buy recommendation",
+            "feedback": "Remove the buy recommendation and reframe as analysis.",
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -181,14 +185,16 @@ async def test_output_guardrail_fallback_after_max_retries():
         "user_profile": {},
         "retry_count": 2,  # already at max
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": True,
-        "safety_category": "price_target",
-        "safety_reason": "explicit price target",
-        "feedback": "Remove price target.",
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": True,
+            "safety_category": "price_target",
+            "safety_reason": "explicit price target",
+            "feedback": "Remove price target.",
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -198,6 +204,47 @@ async def test_output_guardrail_fallback_after_max_retries():
 
     assert result["output_rewritten"] is True
     assert "ZimShire can help" in result["draft_answer"]
+    # The history keeps the text that the user sees, not the rejected draft
+    assert [m.content for m in result["messages"]] == [result["draft_answer"]]
+
+
+@pytest.mark.asyncio
+async def test_output_guardrail_does_not_use_the_draft_as_evidence():
+    from app.modules.agents.pipeline.safety import output_guardrail
+    from app.modules.agents.pipeline.turn_messages import answer_message
+
+    config = _make_config()
+    draft = "Buffett bought 100 percent of Apple in 1988."
+    state = {
+        "messages": [
+            HumanMessage(content="Earlier question"),
+            AIMessage(content="Earlier answer"),
+            HumanMessage(content="Did Buffett buy Apple?"),
+            answer_message(config, draft),
+        ],
+        "draft_answer": draft,
+    }
+    llm = _make_llm_resp(json.dumps({"factual_consistent": True, "safety_violation": False}))
+    with (
+        patch("app.modules.agents.pipeline.safety.get_guardrail_model", return_value=llm),
+        patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
+    ):
+        await output_guardrail(state, config)
+
+    context, _, checked = llm.ainvoke.call_args.args[0][1].content.partition("DRAFT ANSWER:")
+    assert "Earlier answer" in context
+    assert draft not in context
+    assert draft in checked
+
+
+def test_blocked_draft_is_retried_until_the_guardrail_replaces_it():
+    from app.modules.agents.graph.routing import route_after_output_guardrail
+
+    # retry_count is already incremented here. The second blocked draft must not reach the user.
+    assert route_after_output_guardrail({"output_blocked": True, "retry_count": 1}) == "retry"
+    assert route_after_output_guardrail({"output_blocked": True, "retry_count": 2}) == "retry"
+    assert route_after_output_guardrail({"output_blocked": True, "output_rewritten": True}) == "proceed"
+    assert route_after_output_guardrail({"output_blocked": False}) == "proceed"
 
 
 # ── faithfulness_guardrail ─────────────────────────────────────────────────
@@ -220,8 +267,18 @@ async def test_faithfulness_grounded_true():
     from app.modules.agents.pipeline.safety import faithfulness_guardrail
 
     chunks = [
-        {"letter_year": 1988, "passage_snippet": "moats are durable", "similarity_score": 0.91, "qdrant_point_id": "abc"},
-        {"letter_year": 1989, "passage_snippet": "brand loyalty is key", "similarity_score": 0.88, "qdrant_point_id": "def"},
+        {
+            "letter_year": 1988,
+            "passage_snippet": "moats are durable",
+            "similarity_score": 0.91,
+            "qdrant_point_id": "abc",
+        },
+        {
+            "letter_year": 1989,
+            "passage_snippet": "brand loyalty is key",
+            "similarity_score": 0.88,
+            "qdrant_point_id": "def",
+        },
     ]
     state = {
         "rag_invoked": True,
@@ -266,3 +323,43 @@ async def test_faithfulness_grounded_false_low_score():
 
     assert result["grounded"] is False
     assert result["sources"] == []
+
+
+@pytest.mark.asyncio
+async def test_faithfulness_grounded_false_when_rag_found_nothing():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    with patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock):
+        result = await faithfulness_guardrail({"rag_invoked": True, "rag_agent_chunks": []}, _make_config())
+
+    assert result == {"grounded": False, "sources": []}
+
+
+@pytest.mark.asyncio
+async def test_fallback_text_is_never_marked_as_grounded():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    chunk = {"letter_year": 1988, "passage_snippet": "moats", "similarity_score": 0.9, "qdrant_point_id": "a"}
+    state = {"rag_invoked": True, "rag_agent_chunks": [chunk], "answer_is_fallback": True}
+    with patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock):
+        result = await faithfulness_guardrail(state, _make_config())
+
+    assert result == {"grounded": None, "sources": []}
+
+
+@pytest.mark.asyncio
+async def test_repeated_passage_is_cited_once():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    chunks = [
+        {"letter_year": 1988, "passage_snippet": "moats", "similarity_score": score, "qdrant_point_id": "a"}
+        for score in (0.5, 0.7)
+    ]
+    llm = _make_llm_resp(json.dumps({"grounded": True, "score": 0.9}))
+    with (
+        patch("app.modules.agents.pipeline.safety.get_guardrail_model", return_value=llm),
+        patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
+    ):
+        result = await faithfulness_guardrail({"rag_invoked": True, "rag_agent_chunks": chunks}, _make_config())
+
+    assert [s["similarity_score"] for s in result["sources"]] == [0.7]

@@ -39,7 +39,7 @@ class SparseEmbedder:
 
     def embed_query(self, text: str) -> dict[int, float]:
         result = next(self._model.query_embed(text))
-        return dict(zip(result.indices.tolist(), result.values.tolist()))
+        return dict(zip(result.indices.tolist(), result.values.tolist(), strict=True))
 
 
 class LateInteractionEmbedder:
@@ -50,6 +50,7 @@ class LateInteractionEmbedder:
 
     def embed_query(self, text: str) -> list[list[float]]:
         import numpy as np
+
         result = next(self._model.query_embed(text))
         if isinstance(result, np.ndarray):
             return result.tolist()

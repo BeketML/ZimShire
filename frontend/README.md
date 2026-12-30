@@ -4,14 +4,14 @@ Standalone React 18 + TypeScript + Vite frontend for the ZimShire investment res
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 20+
 - ZimShire backend running at `http://localhost:8000`
 
 ## Quick start
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -28,15 +28,9 @@ Opens at **http://localhost:5173** — proxies all `/api/*` requests to `http://
 | Markdown | `marked` + `DOMPurify` |
 | State | React hooks + localStorage |
 
-## Environment
+## API address
 
-Copy `.env.example` to `.env` for custom API URL:
-
-```bash
-cp .env.example .env
-```
-
-The Vite proxy (`/api → http://localhost:8000`) handles CORS during development — no env var needed for local dev.
+The app always calls `/api/*`. In development, Vite sends these requests to `http://localhost:8000` (see `vite.config.ts`). In Docker, nginx sends them to the `api` service.
 
 ## SSE event handling
 
@@ -46,7 +40,7 @@ The frontend handles all 6 SSE event types:
 |-------|----------|
 | `progress` | Animated badge: "Searching Buffett letters…" |
 | `token` | Append to message bubble in real-time |
-| `replace` | Replace all streamed content (output guardrail rewrite) |
+| `replace` | Replace all streamed content (a draft was rejected or failed) |
 | `blocked` | Show amber warning bubble |
 | `error` | Show red error bubble |
 | `done` | Show grounded badge + sources citation panel |
@@ -56,7 +50,7 @@ The frontend handles all 6 SSE event types:
 ```
 src/
   api/          # Typed API wrappers
-  hooks/        # useUser, useChat, useStream logic
+  hooks/        # useUser, useChat
   components/   # Pure presentational components
   types/        # Shared TypeScript interfaces
   styles/       # Tailwind globals + markdown prose styles

@@ -28,6 +28,6 @@ async def create_user(
 async def get_user(user_id: UUID, db: AsyncSession = Depends(get_db)) -> UserResponse:
     try:
         user = await service.get_user(db, user_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="user not found")
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail="user not found") from e
     return UserResponse.model_validate(user)
