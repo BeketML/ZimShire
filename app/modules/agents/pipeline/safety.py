@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from uuid import UUID
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -12,17 +11,11 @@ from langchain_core.runnables import RunnableConfig
 from app.core.config import settings
 from app.core.prompts import GUARDRAIL_FAITHFULNESS_PROMPT, GUARDRAIL_OUTPUT_PROMPT
 from app.modules.agents.graph.state import ZimShireState
+from app.modules.agents.pipeline.turn_messages import answer_message, human_message_id, without_current_answer
 from app.modules.guardrails.gateways import write_guardrail_log
 from app.services.llm import get_guardrail_model
 
 logger = logging.getLogger(__name__)
-
-
-def _message_id(config: RunnableConfig) -> UUID | None:
-    raw = config.get("configurable", {}).get("human_message_id")
-    if not raw:
-        return None
-    return UUID(raw) if isinstance(raw, str) else raw
 
 
 # ── output_guardrail ─────────────────────────────────────────────────────────
@@ -31,13 +24,14 @@ def _message_id(config: RunnableConfig) -> UUID | None:
 async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
     draft = state.get("draft_answer") or ""
     retry_count = state.get("retry_count", 0)
-    mid = _message_id(config)
+    mid = human_message_id(config)
 
     ctx = state.get("collected_context") or {}
     profile = state.get("user_profile") or {}
     history = "\n".join(
         f"{'User' if getattr(m, 'type', None) == 'human' else 'Assistant'}: {m.content}"
-        for m in state.get("messages", [])[-10:]
+        # The draft is not evidence for itself
+        for m in without_current_answer(state.get("messages", []), config)[-10:]
     )
 
     full_context = (
@@ -97,6 +91,7 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
         "output_blocked_reason": reason,
         "output_rewritten": True,
         "draft_answer": safe_text,
+        "messages": [answer_message(config, safe_text)],
         "feedback_message": None,
         "retry_count": retry_count + 1,
     }
@@ -107,7 +102,7 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
 
 async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
     rag_invoked = bool(state.get("rag_invoked"))
-    mid = _message_id(config)
+    mid = human_message_id(config)
 
     if not rag_invoked:
         await write_guardrail_log(message_id=mid, guardrail_type="faithfulness", result="passed")

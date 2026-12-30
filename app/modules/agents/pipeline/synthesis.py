@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 
 from app.core.config import settings
 from app.core.prompts import ORCHESTRATOR_SYNTH_PROMPT
 from app.modules.agents.graph.state import ZimShireState
+from app.modules.agents.pipeline.turn_messages import answer_message
 from app.modules.chat_history.short_term.service import ShortTermMemoryService
 from app.services.llm import get_orchestrator_model
 
@@ -76,6 +77,6 @@ async def synthesizer(state: ZimShireState, config: RunnableConfig) -> dict:
 
     return {
         "draft_answer": draft,
-        "messages": [AIMessage(content=draft)],
+        "messages": [answer_message(config, draft)],
         "feedback_message": None,
     }

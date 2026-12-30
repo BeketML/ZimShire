@@ -5,15 +5,15 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
-from uuid import UUID
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.store.base import BaseStore
 
 from app.core.config import settings
 from app.core.prompts import GUARDRAIL_INPUT_PROMPT
 from app.modules.agents.graph.state import ZimShireState
+from app.modules.agents.pipeline.turn_messages import answer_message, human_message_id
 from app.modules.cache.gateways import lookup_semantic
 from app.modules.chat_history.long_term.service import LongTermMemoryService
 from app.modules.guardrails.gateways import write_guardrail_log
@@ -21,13 +21,6 @@ from app.services.embedding import embed_text
 from app.services.llm import get_guardrail_model
 
 logger = logging.getLogger(__name__)
-
-
-def _message_id(config: RunnableConfig) -> UUID | None:
-    raw = config.get("configurable", {}).get("human_message_id")
-    if not raw:
-        return None
-    return UUID(raw) if isinstance(raw, str) else raw
 
 
 # ── input_guardrail ─────────────────────────────────────────────────────────
@@ -40,7 +33,7 @@ async def input_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
             last_human = m.content if isinstance(m.content, str) else str(m.content)
             break
 
-    mid = _message_id(config)
+    mid = human_message_id(config)
 
     try:
         llm = get_guardrail_model()
@@ -69,13 +62,14 @@ async def input_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
     )
 
     if blocked:
-        safe_msg = AIMessage(
-            content=(
+        safe_msg = answer_message(
+            config,
+            (
                 "I can only help with investment research questions grounded in "
                 "Warren Buffett's philosophy and public market data. "
                 "Try: 'How did Buffett evaluate Coca-Cola's moat?' or "
                 "'What does Apple's P/E ratio say about its margin of safety?'"
-            )
+            ),
         )
         return {
             "query": last_human,
@@ -122,7 +116,7 @@ async def semantic_cache_check(state: ZimShireState, config: RunnableConfig) -> 
         "draft_answer": row.cached_response,
         "grounded": True if sources else None,
         "sources": sources,
-        "messages": [AIMessage(content=row.cached_response)],
+        "messages": [answer_message(config, row.cached_response)],
     }
 
 

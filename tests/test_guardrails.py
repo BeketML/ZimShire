@@ -204,6 +204,37 @@ async def test_output_guardrail_fallback_after_max_retries():
 
     assert result["output_rewritten"] is True
     assert "ZimShire can help" in result["draft_answer"]
+    # The history keeps the text that the user sees, not the rejected draft
+    assert [m.content for m in result["messages"]] == [result["draft_answer"]]
+
+
+@pytest.mark.asyncio
+async def test_output_guardrail_does_not_use_the_draft_as_evidence():
+    from app.modules.agents.pipeline.safety import output_guardrail
+    from app.modules.agents.pipeline.turn_messages import answer_message
+
+    config = _make_config()
+    draft = "Buffett bought 100 percent of Apple in 1988."
+    state = {
+        "messages": [
+            HumanMessage(content="Earlier question"),
+            AIMessage(content="Earlier answer"),
+            HumanMessage(content="Did Buffett buy Apple?"),
+            answer_message(config, draft),
+        ],
+        "draft_answer": draft,
+    }
+    llm = _make_llm_resp(json.dumps({"factual_consistent": True, "safety_violation": False}))
+    with (
+        patch("app.modules.agents.pipeline.safety.get_guardrail_model", return_value=llm),
+        patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
+    ):
+        await output_guardrail(state, config)
+
+    context, _, checked = llm.ainvoke.call_args.args[0][1].content.partition("DRAFT ANSWER:")
+    assert "Earlier answer" in context
+    assert draft not in context
+    assert draft in checked
 
 
 def test_blocked_draft_is_retried_until_the_guardrail_replaces_it():
