@@ -1,10 +1,11 @@
-"""Market data cache repository — TTL-keyed by (ticker, data_type)."""
+"""Market data cache repository — keyed by ticker and data_type ("tool_name:arguments")."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -41,7 +42,7 @@ async def upsert_market(
         .values(ticker=ticker, data_type=data_type, payload=payload, expires_at=expires)
         .on_conflict_do_update(
             constraint="uq_market_cache_ticker_type",
-            set_={"payload": payload, "expires_at": expires},
+            set_={"payload": payload, "fetched_at": func.now(), "expires_at": expires},
         )
     )
     await session.execute(stmt)
