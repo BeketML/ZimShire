@@ -1,0 +1,15 @@
+# Secrets and local data must not get into the image
+.env
+.env.*
+data/
+
+.git/
+.github/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+docs/
+frontend/
+tests/
