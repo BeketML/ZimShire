@@ -146,3 +146,25 @@ async def test_blocked_query_is_not_saved_as_an_answer(saved):
     assert events[0]["reason"] == "off-topic"
     assert events[-1]["message_id"] is None
     assert saved == []
+
+
+@pytest.mark.asyncio
+async def test_graph_error_text_is_not_sent_to_the_client(saved):
+    events = await _run(FakeGraph(_token("Partial"), error=RuntimeError("password=secret host=db")))
+
+    assert [e["type"] for e in events] == ["token", "error", "done"]
+    assert "secret" not in str(events)
+    assert saved == []
+
+
+@pytest.mark.asyncio
+async def test_stream_ends_with_done_when_saving_fails(saved, monkeypatch):
+    async def persist(session, **kwargs):
+        raise RuntimeError("database is down")
+
+    monkeypatch.setattr(turn_service, "persist_assistant_turn", persist)
+    events = await _run(FakeGraph(_token("Answer"), _state(draft_answer="Answer")))
+
+    assert [e["type"] for e in events] == ["token", "error", "done"]
+    assert events[-1]["message_id"] is None
+    assert "database" not in str(events)

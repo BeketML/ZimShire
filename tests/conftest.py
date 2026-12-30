@@ -7,6 +7,8 @@ import os
 
 os.environ.update(
     DATABASE_URL="postgresql+asyncpg://test:test@localhost:1/test",
+    QDRANT_URL="http://localhost:1",
+    MCP_BASE_URL="http://localhost:1",
     LITELLM_BASE_URL="http://localhost:1",
     LITELLM_API_KEY="test",
     LANGFUSE_PUBLIC_KEY="",

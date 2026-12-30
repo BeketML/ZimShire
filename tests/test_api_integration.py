@@ -202,3 +202,16 @@ async def test_get_messages_chat_not_found():
         app.dependency_overrides.clear()
 
     assert resp.status_code == 404
+
+
+# ── health ─────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_health_does_not_expose_error_details():
+    """All backends are unreachable in tests. The response must not say how or where."""
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_patched_app()), base_url="http://test") as client:
+        resp = await client.get("/health")
+
+    assert resp.status_code == 503
+    assert resp.json() == {"status": "degraded", "postgres": "error", "qdrant": "error", "mcp": "error"}

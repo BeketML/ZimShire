@@ -21,6 +21,9 @@ from app.services.langfuse_service import (
 
 logger = logging.getLogger(__name__)
 
+# The exception text can contain hosts, SQL or keys. It goes to the log only.
+_ERROR_DETAIL = "The request failed. Please try again."
+
 _SUBAGENT_LABELS: dict[str, str] = {
     "rag": "Searching Buffett letters…",
     "market": "Fetching market data…",
@@ -35,6 +38,20 @@ def _chunk_text(text: str, words_per_chunk: int = 4) -> list[str]:
 
 def _sse(event: dict) -> str:
     return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+def _empty_done(trace_id: str) -> str:
+    """The final event of a turn that has no saved answer."""
+    return _sse(
+        {
+            "type": "done",
+            "message_id": None,
+            "grounded": None,
+            "sources": [],
+            "langfuse_trace_id": trace_id,
+            "cache_hit": False,
+        }
+    )
 
 
 class TurnOrchestrationService:
@@ -129,20 +146,11 @@ class TurnOrchestrationService:
                             }
                         )
 
-        except Exception as exc:
-            logger.exception("graph run failed: %s", exc)
+        except Exception:
+            logger.exception("graph run failed")
             trace_id = get_trace_id(handler)
-            yield _sse({"type": "error", "detail": str(exc)})
-            yield _sse(
-                {
-                    "type": "done",
-                    "message_id": None,
-                    "grounded": None,
-                    "sources": [],
-                    "langfuse_trace_id": trace_id,
-                    "cache_hit": False,
-                }
-            )
+            yield _sse({"type": "error", "detail": _ERROR_DETAIL})
+            yield _empty_done(trace_id)
             langfuse_flush()
             return
 
@@ -152,16 +160,7 @@ class TurnOrchestrationService:
         if final_state.get("input_blocked"):
             reason = final_state.get("input_blocked_reason") or "Query rejected by input guardrail."
             yield _sse({"type": "blocked", "reason": reason})
-            yield _sse(
-                {
-                    "type": "done",
-                    "message_id": None,
-                    "grounded": None,
-                    "sources": [],
-                    "langfuse_trace_id": trace_id,
-                    "cache_hit": False,
-                }
-            )
+            yield _empty_done(trace_id)
             langfuse_flush()
             return
 
@@ -176,17 +175,24 @@ class TurnOrchestrationService:
             for piece in _chunk_text(approved_text):
                 yield _sse({"type": "token", "content": piece + " "})
 
-        async with AsyncSessionLocal() as session:
-            assistant_msg = await persist_assistant_turn(
-                session,
-                chat_id=chat_id,
-                user_id=user_id,
-                user_query=query,
-                final_state=final_state,
-                langfuse_trace_id=trace_id,
-                store=self._store,
-            )
-            await session.commit()
+        try:
+            async with AsyncSessionLocal() as session:
+                assistant_msg = await persist_assistant_turn(
+                    session,
+                    chat_id=chat_id,
+                    user_id=user_id,
+                    user_query=query,
+                    final_state=final_state,
+                    langfuse_trace_id=trace_id,
+                    store=self._store,
+                )
+                await session.commit()
+        except Exception:
+            logger.exception("saving the answer failed")
+            yield _sse({"type": "error", "detail": _ERROR_DETAIL})
+            yield _empty_done(trace_id)
+            langfuse_flush()
+            return
 
         yield _sse(
             {
