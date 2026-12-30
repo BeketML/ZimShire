@@ -206,6 +206,16 @@ async def test_output_guardrail_fallback_after_max_retries():
     assert "ZimShire can help" in result["draft_answer"]
 
 
+def test_blocked_draft_is_retried_until_the_guardrail_replaces_it():
+    from app.modules.agents.graph.routing import route_after_output_guardrail
+
+    # retry_count is already incremented here. The second blocked draft must not reach the user.
+    assert route_after_output_guardrail({"output_blocked": True, "retry_count": 1}) == "retry"
+    assert route_after_output_guardrail({"output_blocked": True, "retry_count": 2}) == "retry"
+    assert route_after_output_guardrail({"output_blocked": True, "output_rewritten": True}) == "proceed"
+    assert route_after_output_guardrail({"output_blocked": False}) == "proceed"
+
+
 # ── faithfulness_guardrail ─────────────────────────────────────────────────
 
 
