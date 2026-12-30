@@ -13,7 +13,6 @@ from app.core.database import AsyncSessionLocal
 from app.modules.agents.graph.state import TURN_DEFAULTS
 from app.modules.messages import repository as msg_repo
 from app.modules.messages.service import persist_assistant_turn
-from app.services.langfuse_service import flush as langfuse_flush
 from app.services.langfuse_service import (
     get_trace_id,
     make_callback_handler,
@@ -72,11 +71,7 @@ class TurnOrchestrationService:
             await session.commit()
             human_message_id = human.message_id
 
-        handler = make_callback_handler(
-            user_id=str(user_id),
-            session_id=str(chat_id),
-            trace_name="zimshire_turn",
-        )
+        handler = make_callback_handler()
         config = {
             "configurable": {
                 "thread_id": str(chat_id),
@@ -89,6 +84,7 @@ class TurnOrchestrationService:
             "metadata": {
                 "langfuse_user_id": str(user_id),
                 "langfuse_session_id": str(chat_id),
+                "langfuse_trace_name": "zimshire_turn",
             },
         }
         inputs = {**TURN_DEFAULTS, "messages": [HumanMessage(content=query)], "query": query}
@@ -151,7 +147,6 @@ class TurnOrchestrationService:
             trace_id = get_trace_id(handler)
             yield _sse({"type": "error", "detail": _ERROR_DETAIL})
             yield _empty_done(trace_id)
-            langfuse_flush()
             return
 
         trace_id = get_trace_id(handler)
@@ -161,7 +156,6 @@ class TurnOrchestrationService:
             reason = final_state.get("input_blocked_reason") or "Query rejected by input guardrail."
             yield _sse({"type": "blocked", "reason": reason})
             yield _empty_done(trace_id)
-            langfuse_flush()
             return
 
         approved_text = final_state.get("draft_answer") or ""
@@ -191,7 +185,6 @@ class TurnOrchestrationService:
             logger.exception("saving the answer failed")
             yield _sse({"type": "error", "detail": _ERROR_DETAIL})
             yield _empty_done(trace_id)
-            langfuse_flush()
             return
 
         yield _sse(
@@ -204,4 +197,3 @@ class TurnOrchestrationService:
                 "cache_hit": bool(final_state.get("cache_hit")),
             }
         )
-        langfuse_flush()

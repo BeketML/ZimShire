@@ -27,6 +27,7 @@ from app.modules.agents import (
     init_graph,
     init_mcp_client,
 )
+from app.services.langfuse_service import flush as langfuse_flush
 
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
     app.state.store = get_store()
     yield
     await close_graph()
+    langfuse_flush()
 
 
 app = FastAPI(title="ZimShire", version="0.1.0", lifespan=lifespan)

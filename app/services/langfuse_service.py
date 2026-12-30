@@ -1,90 +1,53 @@
-"""Langfuse v4 observability — one trace per user request.
+"""Langfuse observability — one trace per user request.
 
-Usage:
-    handler = make_callback_handler()
-    with trace_context(user_id=..., session_id=..., name=...):
-        result = await agent.ainvoke(..., config={"callbacks": [handler]})
-    trace_id = handler.last_trace_id or f"local-{uuid4()}"
-    flush()
+The user id, session id and trace name go into config["metadata"] as langfuse_* keys (see turn_service).
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
+from functools import lru_cache
+
+from langfuse import Langfuse
+from langfuse.langchain import CallbackHandler
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-_LANGFUSE_AVAILABLE: bool | None = None
 
-
-def _check_available() -> bool:
-    global _LANGFUSE_AVAILABLE
-    if _LANGFUSE_AVAILABLE is None:
-        try:
-            import os
-
-            from langfuse import get_client  # noqa: F401
-
-            pk = os.environ.get("LANGFUSE_PUBLIC_KEY", "")
-            sk = os.environ.get("LANGFUSE_SECRET_KEY", "")
-            _LANGFUSE_AVAILABLE = bool(pk and sk)
-        except Exception:
-            _LANGFUSE_AVAILABLE = False
-    return _LANGFUSE_AVAILABLE
-
-
-def make_callback_handler(
-    *,
-    user_id: str | None = None,
-    session_id: str | None = None,
-    trace_name: str = "zimshire_turn",
-):
-    """Return a LangChain CallbackHandler for the current request.
-
-    In Langfuse v4, user/session metadata is passed via TraceContext on the
-    handler constructor. The same metadata is also set in config["metadata"]
-    by the caller (belt-and-suspenders for LangGraph compatibility).
-    Returns None if Langfuse is not configured.
-    """
-    if not _check_available():
+@lru_cache(maxsize=1)
+def _get_client() -> Langfuse | None:
+    """Create the client from the app settings. The SDK alone reads os.environ and does not see .env."""
+    if not (settings.langfuse_public_key and settings.langfuse_secret_key):
+        logger.info("Langfuse keys are not set, tracing is off")
         return None
-    try:
-        from langfuse.langchain import CallbackHandler
-        from langfuse.types import TraceContext
+    return Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key,
+        base_url=settings.langfuse_base_url or None,
+    )
 
-        tc: TraceContext = {}
-        if user_id:
-            tc["user_id"] = user_id
-        if session_id:
-            tc["session_id"] = session_id
-        if trace_name:
-            tc["trace_name"] = trace_name
-        return CallbackHandler(trace_context=tc if tc else None)
+
+def make_callback_handler() -> CallbackHandler | None:
+    """Return a LangChain callback handler for one request, or None if Langfuse is not configured."""
+    try:
+        return CallbackHandler() if _get_client() else None
     except Exception as exc:
         logger.warning("Langfuse CallbackHandler creation failed: %s", exc)
         return None
 
 
-def get_trace_id(handler) -> str:
-    """Extract trace_id from handler after a run, or return a local fallback UUID."""
-    if handler is not None:
-        try:
-            tid = handler.last_trace_id
-            if tid:
-                return tid
-        except Exception:
-            pass
-    return f"local-{uuid.uuid4()}"
+def get_trace_id(handler: CallbackHandler | None) -> str:
+    """Return the trace id after a run, or a local UUID if there is no trace."""
+    return getattr(handler, "last_trace_id", None) or f"local-{uuid.uuid4()}"
 
 
 def flush() -> None:
-    """Flush pending Langfuse events. Call after each SSE turn completes."""
-    if not _check_available():
-        return
+    """Send the pending events at shutdown. While the app runs, the SDK sends them in the background."""
     try:
-        from langfuse import get_client
-
-        get_client().flush()
+        if client := _get_client():
+            client.flush()
     except Exception as exc:
         logger.warning("Langfuse flush failed: %s", exc)
