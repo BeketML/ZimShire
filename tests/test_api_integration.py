@@ -215,3 +215,13 @@ async def test_health_does_not_expose_error_details():
 
     assert resp.status_code == 503
     assert resp.json() == {"status": "degraded", "postgres": "error", "qdrant": "error", "mcp": "error"}
+
+
+# ── debug endpoints ────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_debug_endpoints_are_off_by_default():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_patched_app()), base_url="http://test") as client:
+        for path in ("/debug/semantic-cache", "/debug/market-data-cache", f"/debug/chats/{uuid4()}/guardrail-logs"):
+            assert (await client.get(path)).status_code == 404

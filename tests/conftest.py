@@ -11,6 +11,7 @@ os.environ.update(
     MCP_BASE_URL="http://localhost:1",
     LITELLM_BASE_URL="http://localhost:1",
     LITELLM_API_KEY="test",
+    ENABLE_DEBUG_ENDPOINTS="false",
     LANGFUSE_PUBLIC_KEY="",
     LANGFUSE_SECRET_KEY="",
 )

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     litellm_base_url: str = ""
     litellm_api_key: str = ""
     litellm_end_user_id: str = ""
-    # Per-role model config(allviaLiteLLMgateway)
+    # Models per role, all through the LiteLLM gateway
     default_chat_model: str = "gpt-4o-mini"
     default_provider: str = "openai"
     orchestrator_model: str = "claude-sonnet-4-6"
@@ -26,7 +26,9 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_base_url: str = ""
     fail_open_on_guardrail_error: bool = True
-    # ---Thresholds&TTLs---
+    # The /debug endpoints show the queries of all users and have no authentication
+    enable_debug_endpoints: bool = False
+    # Thresholds and TTLs
     semantic_similarity_threshold: float = 0.92
     semantic_cache_ttl_days: int = 7
     market_cache_ttl_hours: int = 1
