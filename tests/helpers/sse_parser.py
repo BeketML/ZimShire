@@ -17,7 +17,3 @@ def parse_sse_lines(body: str | bytes) -> list[dict]:
             except json.JSONDecodeError:
                 pass
     return events
-
-
-def find_event(events: list[dict], event_type: str) -> dict | None:
-    return next((e for e in events if e.get("type") == event_type), None)
