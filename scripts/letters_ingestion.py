@@ -1,8 +1,8 @@
 """Download Berkshire shareholder letters and save one cleaned .txt per year.
 
 Usage (from repo root):
-    python test.py
-    python test.py --start-year 1977 --end-year 2024
+    python scripts/letters_ingestion.py
+    python scripts/letters_ingestion.py --start-year 1977 --end-year 2024
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ import requests
 from bs4 import BeautifulSoup
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-logger = logging.getLogger("test_letters")
+logger = logging.getLogger("letters_ingestion")
 
-REPO_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "letters"
 
 BASE_URL = "https://www.berkshirehathaway.com/letters/"
