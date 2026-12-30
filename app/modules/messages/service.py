@@ -32,6 +32,9 @@ from app.services.embedding import embed_text
 
 logger = logging.getLogger(__name__)
 
+# The event loop keeps only weak references: without this set, a running task can be garbage collected
+_background_tasks: set[asyncio.Task] = set()
+
 
 def _extract_market_tickers(final_state: dict) -> list[str]:
     for result in final_state.get("subagent_results") or []:
@@ -137,7 +140,7 @@ async def persist_assistant_turn(
             preferences=current_profile_dict.get("preferences", {}),
             explicit_memories=current_profile_dict.get("explicit_memories", []),
         )
-        asyncio.create_task(
+        task = asyncio.create_task(
             _safe_update_memory(
                 UpdateLongTermMemoryCommand(
                     user_id=user_id,
@@ -150,6 +153,9 @@ async def persist_assistant_turn(
                 store,
             )
         )
+
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
 
     # 5. Touch chat updated_at
     await handle_touch_chat(session, TouchChatCommand(chat_id=chat_id))
