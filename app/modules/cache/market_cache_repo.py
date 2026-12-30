@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -14,7 +14,7 @@ from app.models.models import MarketDataCache
 
 
 async def get_valid_market(session: AsyncSession, *, ticker: str, data_type: str) -> MarketDataCache | None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return await session.scalar(
         select(MarketDataCache)
         .where(MarketDataCache.ticker == ticker)
@@ -35,7 +35,7 @@ async def upsert_market(
 ) -> None:
     if ttl is None:
         ttl = settings.market_cache_ttl
-    expires = datetime.now(timezone.utc) + ttl
+    expires = datetime.now(UTC) + ttl
     stmt = (
         pg_insert(MarketDataCache)
         .values(ticker=ticker, data_type=data_type, payload=payload, expires_at=expires)

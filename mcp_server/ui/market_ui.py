@@ -12,7 +12,6 @@ from prefab_ui.components.charts import ChartSeries, LineChart
 
 from mcp_server.core.mcp import mcp
 
-
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 

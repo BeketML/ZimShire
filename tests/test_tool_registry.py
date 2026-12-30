@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
 
 
 def _make_tool(name: str, tags: list[str] | None = None) -> MagicMock:

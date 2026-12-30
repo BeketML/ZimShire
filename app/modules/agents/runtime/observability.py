@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 
 def wrap_node(fn: Callable, node_name: str) -> Callable:

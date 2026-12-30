@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from langgraph.store.base import BaseStore
 
@@ -49,8 +49,9 @@ class LongTermMemoryService:
 
     async def load_profile_with_raw(self, user_id: str, query: str = "") -> tuple[UserProfile, list[dict]]:
         """Load profile + ALL raw store items (bypasses vector search via direct SQL)."""
-        from app.core.database import AsyncSessionLocal
         from sqlalchemy import text
+
+        from app.core.database import AsyncSessionLocal
 
         profile = await self.load_profile(user_id, query)
         raw: list[dict] = []
@@ -91,7 +92,7 @@ class LongTermMemoryService:
                     "preferences": {},
                     "explicit_memories": [],
                     "topics": [],
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(UTC).isoformat(),
                 },
             )
         except Exception as exc:
@@ -117,7 +118,7 @@ class LongTermMemoryService:
                         value={
                             "company": ticker,
                             "interest": user_query,
-                            "last_seen": datetime.now(timezone.utc).isoformat(),
+                            "last_seen": datetime.now(UTC).isoformat(),
                         },
                     )
                 except Exception as exc:
@@ -138,7 +139,7 @@ class LongTermMemoryService:
             return
 
         # Persist tickers
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for ticker in extraction.tickers:
             try:
                 await self._store.aput(

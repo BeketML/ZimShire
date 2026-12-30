@@ -9,7 +9,6 @@ from app.modules.agents.graph.schemas import SubagentResult
 from app.modules.agents.mcp import format_tool_names_for_prompt, get_agent_tools
 from app.modules.agents.pipeline.research.react import run_react_subagent
 
-
 # ── RAG subagent ─────────────────────────────────────────────────────────────
 
 

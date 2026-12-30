@@ -23,6 +23,7 @@ def _check_available() -> bool:
     if _LANGFUSE_AVAILABLE is None:
         try:
             import os
+
             from langfuse import get_client  # noqa: F401
 
             pk = os.environ.get("LANGFUSE_PUBLIC_KEY", "")

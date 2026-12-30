@@ -30,7 +30,7 @@ async def create_chat(
             provider=config.default_provider,
         )
     except NotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     return ChatResponse.model_validate(chat)
 
 
@@ -38,6 +38,6 @@ async def create_chat(
 async def get_chat(chat_id: UUID, db: AsyncSession = Depends(get_db)) -> ChatResponse:
     try:
         chat = await service.get_chat(db, chat_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="chat not found")
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail="chat not found") from e
     return ChatResponse.model_validate(chat)

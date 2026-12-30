@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 from uuid import UUID
 
 from langchain_core.messages import HumanMessage
@@ -12,8 +12,8 @@ from langchain_core.messages import HumanMessage
 from app.core.database import AsyncSessionLocal
 from app.modules.messages import repository as msg_repo
 from app.modules.messages.service import persist_assistant_turn
+from app.services.langfuse_service import flush as langfuse_flush
 from app.services.langfuse_service import (
-    flush as langfuse_flush,
     get_trace_id,
     make_callback_handler,
 )

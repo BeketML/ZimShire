@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock
 from uuid import uuid4
 
 import httpx
+import pytest
 
 from tests.helpers.sse_parser import find_event, parse_sse_lines
 
@@ -87,10 +87,10 @@ async def _post_message(app, sse_lines: list[str]) -> list[dict]:
 async def test_progress_events_appear_before_tokens():
     """Progress events must arrive before the first token."""
     lines = [
-        f'data: {{"type": "progress", "stage": "rag", "message": "Searching Buffett letters…"}}\n\n',
-        f'data: {{"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}}\n\n',
-        f'data: {{"type": "token", "content": "Warren"}}\n\n',
-        f'data: {{"type": "token", "content": " Buffett"}}\n\n',
+        'data: {"type": "progress", "stage": "rag", "message": "Searching Buffett letters…"}\n\n',
+        'data: {"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}\n\n',
+        'data: {"type": "token", "content": "Warren"}\n\n',
+        'data: {"type": "token", "content": " Buffett"}\n\n',
         f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)
@@ -107,8 +107,8 @@ async def test_progress_events_appear_before_tokens():
 async def test_token_content_is_non_empty():
     """All token events must have non-empty content."""
     lines = [
-        f'data: {{"type": "token", "content": "Warren"}}\n\n',
-        f'data: {{"type": "token", "content": " Buffett consistently"}}\n\n',
+        'data: {"type": "token", "content": "Warren"}\n\n',
+        'data: {"type": "token", "content": " Buffett consistently"}\n\n',
         f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)
@@ -123,9 +123,9 @@ async def test_token_content_is_non_empty():
 async def test_input_blocked_no_tokens():
     """Blocked queries emit 'blocked' + 'done' with no token events."""
     lines = [
-        f'data: {{"type": "blocked", "reason": "off-topic"}}\n\n',
-        f'data: {{"type": "done", "message_id": null, "grounded": null, '
-        f'"sources": [], "langfuse_trace_id": "t1", "cache_hit": false}}\n\n',
+        'data: {"type": "blocked", "reason": "off-topic"}\n\n',
+        'data: {"type": "done", "message_id": null, "grounded": null, '
+        '"sources": [], "langfuse_trace_id": "t1", "cache_hit": false}\n\n',
     ]
     events = await _post_message(_patched_app(), lines)
 
@@ -141,8 +141,8 @@ async def test_input_blocked_no_tokens():
 async def test_cache_hit_has_tokens_no_progress():
     """Cache hits stream tokens but emit no progress events."""
     lines = [
-        f'data: {{"type": "token", "content": "Based on Buffett\'s 1988"}}\n\n',
-        f'data: {{"type": "token", "content": " letter..."}}\n\n',
+        'data: {"type": "token", "content": "Based on Buffett\'s 1988"}\n\n',
+        'data: {"type": "token", "content": " letter..."}\n\n',
         f'data: {{"type": "done", "message_id": "{uuid4()}", "grounded": true, '
         f'"sources": [], "langfuse_trace_id": "t2", "cache_hit": true}}\n\n',
     ]
@@ -159,7 +159,7 @@ async def test_output_rewritten_sends_replace():
     """When output guardrail rewrites, client receives 'replace' event before 'done'."""
     safe_text = "ZimShire can help you research companies through Buffett's philosophy."
     lines = [
-        f'data: {{"type": "token", "content": "Buy Apple now!"}}\n\n',
+        'data: {"type": "token", "content": "Buy Apple now!"}\n\n',
         f'data: {{"type": "replace", "content": "{safe_text}"}}\n\n',
         f'data: {{"type": "done", "message_id": "{uuid4()}", "grounded": false, '
         f'"sources": [], "langfuse_trace_id": "t3", "cache_hit": false}}\n\n',
@@ -181,7 +181,7 @@ async def test_done_event_has_required_fields():
     """Done event must contain all required fields."""
     msg_id = str(uuid4())
     lines = [
-        f'data: {{"type": "token", "content": "Hello"}}\n\n',
+        'data: {"type": "token", "content": "Hello"}\n\n',
         f'data: {{"type": "done", "message_id": "{msg_id}", "grounded": true, '
         f'"sources": [{{"letter_year": 1988, "passage": "moats", "similarity_score": 0.5, "qdrant_point_id": "abc"}}], '
         f'"langfuse_trace_id": "trace-xyz", "cache_hit": false}}\n\n',
@@ -203,19 +203,19 @@ async def test_done_is_always_last_event():
     for lines in [
         # Normal path
         [
-            f'data: {{"type": "token", "content": "Hello"}}\n\n',
+            'data: {"type": "token", "content": "Hello"}\n\n',
             f"data: {_DONE_EVENT}\n\n",
         ],
         # Blocked path
         [
-            f'data: {{"type": "blocked", "reason": "off-topic"}}\n\n',
-            f'data: {{"type": "done", "message_id": null, "grounded": null, '
-            f'"sources": [], "langfuse_trace_id": "t1", "cache_hit": false}}\n\n',
+            'data: {"type": "blocked", "reason": "off-topic"}\n\n',
+            'data: {"type": "done", "message_id": null, "grounded": null, '
+            '"sources": [], "langfuse_trace_id": "t1", "cache_hit": false}\n\n',
         ],
         # Replace path
         [
-            f'data: {{"type": "token", "content": "bad"}}\n\n',
-            f'data: {{"type": "replace", "content": "safe"}}\n\n',
+            'data: {"type": "token", "content": "bad"}\n\n',
+            'data: {"type": "replace", "content": "safe"}\n\n',
             f"data: {_DONE_EVENT}\n\n",
         ],
     ]:
@@ -228,10 +228,10 @@ async def test_done_is_always_last_event():
 async def test_multiple_progress_stages_ordered():
     """Progress events for different stages arrive in pipeline order."""
     lines = [
-        f'data: {{"type": "progress", "stage": "rag", "message": "Searching Buffett letters…"}}\n\n',
-        f'data: {{"type": "progress", "stage": "market", "message": "Fetching market data…"}}\n\n',
-        f'data: {{"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}}\n\n',
-        f'data: {{"type": "token", "content": "Analysis:"}}\n\n',
+        'data: {"type": "progress", "stage": "rag", "message": "Searching Buffett letters…"}\n\n',
+        'data: {"type": "progress", "stage": "market", "message": "Fetching market data…"}\n\n',
+        'data: {"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}\n\n',
+        'data: {"type": "token", "content": "Analysis:"}\n\n',
         f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)

@@ -291,7 +291,9 @@ async def run(
                         "text": r["text"],
                     },
                 )
-                for r, dense_vec, sparse_vec, multi_vec in zip(batch, dense_vectors, sparse_vectors, multi_vectors)
+                for r, dense_vec, sparse_vec, multi_vec in zip(
+                    batch, dense_vectors, sparse_vectors, multi_vectors, strict=True
+                )
             ]
 
             await qdrant.upsert(collection_name=settings.qdrant_collection, points=points)

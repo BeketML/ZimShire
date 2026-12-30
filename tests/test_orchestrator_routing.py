@@ -1,7 +1,5 @@
 """Tests for orchestrator plan schema and subagent routing logic."""
 
-import pytest
-
 from app.modules.agents.graph.schemas import OrchestratorPlan, SubagentPlanItem, SubagentResult
 
 
@@ -51,6 +49,7 @@ def test_subagent_result_model():
 
 def test_short_term_memory_service():
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
     from app.modules.chat_history.short_term.service import ShortTermMemoryService
 
     svc = ShortTermMemoryService()
@@ -71,6 +70,7 @@ def test_short_term_memory_service():
 
 def test_short_term_limit():
     from langchain_core.messages import AIMessage, HumanMessage
+
     from app.modules.chat_history.short_term.service import ShortTermMemoryService
 
     svc = ShortTermMemoryService()

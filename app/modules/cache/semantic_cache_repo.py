@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import bindparam, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,7 +58,7 @@ async def insert_semantic(
 ) -> None:
     if ttl is None:
         ttl = settings.semantic_cache_ttl
-    expires = datetime.now(timezone.utc) + ttl if ttl else None
+    expires = datetime.now(UTC) + ttl if ttl else None
     row = SemanticCache(
         query_embedding=embedding,
         original_query=original_query,

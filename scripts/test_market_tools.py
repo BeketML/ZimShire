@@ -207,7 +207,7 @@ async def run_all():
         raw = yf.Ticker(TICKER).get_news(count=3) or []
         data = _to_json(raw)
         if not data:
-            print(f"[FAIL] get_stock_news: empty response []")
+            print("[FAIL] get_stock_news: empty response []")
         else:
             print(f"[OK]   get_stock_news — {len(data)} articles")
             for article in data[:3]:

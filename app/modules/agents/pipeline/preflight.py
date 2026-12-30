@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-# ── input_guardrail ─────────────────────────────────────────────────────────
-
 import json
 import logging
 from typing import Any
@@ -16,7 +14,10 @@ from langgraph.store.base import BaseStore
 from app.core.config import settings
 from app.core.prompts import GUARDRAIL_INPUT_PROMPT
 from app.modules.agents.graph.state import ZimShireState
+from app.modules.cache.gateways import lookup_semantic
+from app.modules.chat_history.long_term.service import LongTermMemoryService
 from app.modules.guardrails.gateways import write_guardrail_log
+from app.services.embedding import embed_text
 from app.services.llm import get_guardrail_model
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,9 @@ def _message_id(config: RunnableConfig) -> UUID | None:
     if not raw:
         return None
     return UUID(raw) if isinstance(raw, str) else raw
+
+
+# ── input_guardrail ─────────────────────────────────────────────────────────
 
 
 async def input_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
@@ -85,9 +89,6 @@ async def input_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
 
 # ── semantic_cache_check ─────────────────────────────────────────────────────
 
-from app.modules.cache.gateways import lookup_semantic
-from app.services.embedding import embed_text
-
 
 async def semantic_cache_check(state: ZimShireState, config: RunnableConfig) -> dict:
     query = state.get("query") or ""
@@ -126,8 +127,6 @@ async def semantic_cache_check(state: ZimShireState, config: RunnableConfig) -> 
 
 
 # ── load_memory ──────────────────────────────────────────────────────────────
-
-from app.modules.chat_history.long_term.service import LongTermMemoryService
 
 
 async def load_memory(state: ZimShireState, config: RunnableConfig, *, store: BaseStore) -> dict:
