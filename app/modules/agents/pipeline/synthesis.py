@@ -66,9 +66,12 @@ async def synthesizer(state: ZimShireState, config: RunnableConfig) -> dict:
         ):
             if isinstance(chunk.content, str):
                 full_content += chunk.content
-        draft = full_content or ""
+        if not full_content:
+            raise ValueError("the model returned an empty answer")
+        draft, failed = full_content, False
     except Exception as exc:
         logger.exception("synthesizer failed: %s", exc)
+        failed = True
         draft = (
             "I ran into a problem synthesizing the research. "
             "Please try again or rephrase. "
@@ -77,6 +80,7 @@ async def synthesizer(state: ZimShireState, config: RunnableConfig) -> dict:
 
     return {
         "draft_answer": draft,
+        "answer_is_fallback": failed,
         "messages": [answer_message(config, draft)],
         "feedback_message": None,
     }

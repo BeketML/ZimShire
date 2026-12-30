@@ -323,3 +323,43 @@ async def test_faithfulness_grounded_false_low_score():
 
     assert result["grounded"] is False
     assert result["sources"] == []
+
+
+@pytest.mark.asyncio
+async def test_faithfulness_grounded_false_when_rag_found_nothing():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    with patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock):
+        result = await faithfulness_guardrail({"rag_invoked": True, "rag_agent_chunks": []}, _make_config())
+
+    assert result == {"grounded": False, "sources": []}
+
+
+@pytest.mark.asyncio
+async def test_fallback_text_is_never_marked_as_grounded():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    chunk = {"letter_year": 1988, "passage_snippet": "moats", "similarity_score": 0.9, "qdrant_point_id": "a"}
+    state = {"rag_invoked": True, "rag_agent_chunks": [chunk], "answer_is_fallback": True}
+    with patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock):
+        result = await faithfulness_guardrail(state, _make_config())
+
+    assert result == {"grounded": None, "sources": []}
+
+
+@pytest.mark.asyncio
+async def test_repeated_passage_is_cited_once():
+    from app.modules.agents.pipeline.safety import faithfulness_guardrail
+
+    chunks = [
+        {"letter_year": 1988, "passage_snippet": "moats", "similarity_score": score, "qdrant_point_id": "a"}
+        for score in (0.5, 0.7)
+    ]
+    llm = _make_llm_resp(json.dumps({"grounded": True, "score": 0.9}))
+    with (
+        patch("app.modules.agents.pipeline.safety.get_guardrail_model", return_value=llm),
+        patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
+    ):
+        result = await faithfulness_guardrail({"rag_invoked": True, "rag_agent_chunks": chunks}, _make_config())
+
+    assert [s["similarity_score"] for s in result["sources"]] == [0.7]

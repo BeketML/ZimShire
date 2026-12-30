@@ -64,5 +64,5 @@ async def run_subagents(state: ZimShireState, config: RunnableConfig) -> dict:
         "collected_context": collected_context,
         "rag_agent_chunks": rag_chunks,
         "web_agent_sources": web_sources,
-        "rag_invoked": len(rag_chunks) > 0,
+        "rag_invoked": any(r.agent_name == "rag" for r in results),
     }

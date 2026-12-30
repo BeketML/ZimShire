@@ -27,6 +27,7 @@ class ZimShireState(TypedDict):
 
     # Orchestrator result
     draft_answer: NotRequired[str]
+    answer_is_fallback: NotRequired[bool]  # a fixed text: synthesis failed or no retries left
     grounded: NotRequired[bool | None]
     sources: NotRequired[list[dict]]
 
@@ -57,6 +58,7 @@ TURN_DEFAULTS: dict = {
     "rag_invoked": False,
     "web_agent_sources": [],
     "draft_answer": "",
+    "answer_is_fallback": False,
     "grounded": None,
     "sources": [],
     "feedback_message": None,

@@ -90,6 +90,7 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
         "output_blocked": True,
         "output_blocked_reason": reason,
         "output_rewritten": True,
+        "answer_is_fallback": True,
         "draft_answer": safe_text,
         "messages": [answer_message(config, safe_text)],
         "feedback_message": None,
@@ -101,10 +102,10 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
 
 
 async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
-    rag_invoked = bool(state.get("rag_invoked"))
     mid = human_message_id(config)
 
-    if not rag_invoked:
+    # Nothing to check: no letters were searched, or the answer is a fixed fallback text
+    if not state.get("rag_invoked") or state.get("answer_is_fallback"):
         await write_guardrail_log(message_id=mid, guardrail_type="faithfulness", result="passed")
         return {"grounded": None, "sources": []}
 
@@ -117,6 +118,12 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
             blocked_reason="RAG invoked but returned no chunks",
         )
         return {"grounded": False, "sources": []}
+
+    # Several searches in one turn can return the same passage: keep it once, with its best score
+    unique: dict[str, dict] = {}
+    for c in sorted(chunks, key=lambda c: c.get("similarity_score") or 0.0, reverse=True):
+        unique.setdefault(str(c.get("qdrant_point_id", "")), c)
+    chunks = list(unique.values())
 
     rag_answer = state.get("draft_answer") or ""
     passages = "\n\n".join(f"[{c.get('letter_year')}] {c.get('passage_snippet', '')}" for c in chunks)
@@ -136,15 +143,14 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
         )
         raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
         result = json.loads(raw)
-        grounded = bool(result.get("grounded", True))
-        score = float(result.get("score", 1.0))
+        grounded = bool(result["grounded"])
+        score = float(result["score"])
     except Exception as exc:
         logger.warning("faithfulness_guardrail LLM call failed (%s) — falling back to threshold check", exc)
         strong = [c for c in chunks if (c.get("similarity_score") or 0.0) >= settings.faithfulness_score_threshold]
         grounded = len(strong) >= settings.faithfulness_min_strong_hits
         score = len(strong) / len(chunks) if chunks else 0.0
 
-    strong_hits = sorted(chunks, key=lambda c: c.get("similarity_score") or 0.0, reverse=True)
     sources = [
         {
             "letter_year": c.get("letter_year"),
@@ -152,7 +158,7 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
             "similarity_score": float(c.get("similarity_score") or 0.0),
             "qdrant_point_id": str(c.get("qdrant_point_id", "")),
         }
-        for c in strong_hits
+        for c in chunks
         if (c.get("similarity_score") or 0.0) >= settings.faithfulness_score_threshold
     ][:5]
 
@@ -161,6 +167,6 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
         guardrail_type="faithfulness",
         result="passed" if grounded else "blocked",
         confidence=score,
-        blocked_reason=None if grounded else f"faithfulness score {score:.2f} < 0.70",
+        blocked_reason=None if grounded else f"answer not supported by the letters, score {score:.2f}",
     )
     return {"grounded": grounded, "sources": sources if grounded else []}
