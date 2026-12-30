@@ -188,6 +188,8 @@ export function useChat(userId: string | null) {
           }))
         }
       } finally {
+        // After "stop" there is no done event, so end the streaming state of the message here
+        updateLastAssistant((m) => ({ ...m, isStreaming: false, progressMessage: null }))
         setIsStreaming(false)
       }
     },
