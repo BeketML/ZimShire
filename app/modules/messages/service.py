@@ -11,6 +11,7 @@ from langchain_core.messages import BaseMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.models import Message
+from app.modules.cache.policy import is_cacheable
 from app.modules.chat_history.long_term.schemas import UserProfile
 from app.modules.chat_history.short_term.service import ShortTermMemoryService
 from app.modules.messages.commands import (
@@ -101,7 +102,7 @@ async def persist_assistant_turn(
     )
 
     # 3. Semantic cache write
-    if draft and not final_state.get("cache_hit"):
+    if is_cacheable(final_state):
         try:
             vector = await embed_text(user_query)
         except Exception as exc:

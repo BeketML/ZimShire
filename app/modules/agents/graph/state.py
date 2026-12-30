@@ -47,6 +47,7 @@ class ZimShireState(TypedDict):
     output_blocked: NotRequired[bool]
     output_blocked_reason: NotRequired[str | None]
     output_rewritten: NotRequired[bool]
+    checks_skipped: NotRequired[bool]  # a guardrail call failed, so the answer is not fully checked
 
 
 # The checkpointer keeps the state of a chat between turns. These values go into the graph
@@ -72,4 +73,5 @@ TURN_DEFAULTS: dict = {
     "output_blocked": False,
     "output_blocked_reason": None,
     "output_rewritten": False,
+    "checks_skipped": False,
 }

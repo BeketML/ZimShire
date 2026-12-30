@@ -15,6 +15,7 @@ from app.core.prompts import GUARDRAIL_INPUT_PROMPT
 from app.modules.agents.graph.state import ZimShireState
 from app.modules.agents.pipeline.turn_messages import answer_message, human_message_id
 from app.modules.cache.gateways import lookup_semantic
+from app.modules.cache.policy import is_first_turn
 from app.modules.chat_history.long_term.service import LongTermMemoryService
 from app.modules.guardrails.gateways import write_guardrail_log
 from app.services.embedding import embed_text
@@ -86,7 +87,7 @@ async def input_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
 
 async def semantic_cache_check(state: ZimShireState, config: RunnableConfig) -> dict:
     query = state.get("query") or ""
-    if not query.strip():
+    if not query.strip() or not is_first_turn(state.get("messages", [])):
         return {"cache_hit": False}
 
     try:
@@ -116,6 +117,8 @@ async def semantic_cache_check(state: ZimShireState, config: RunnableConfig) -> 
         "draft_answer": row.cached_response,
         "grounded": True if sources else None,
         "sources": sources,
+        # Saved as rag_retrievals, so the chat history also shows the sources of a cached answer
+        "rag_agent_chunks": [{**s, "passage_snippet": s["passage"]} for s in sources],
         "messages": [answer_message(config, row.cached_response)],
     }
 

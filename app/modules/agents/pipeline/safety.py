@@ -56,7 +56,12 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
     except Exception as exc:
         logger.error("output_guardrail LLM call failed (%s) — passing through (fail-open)", exc, exc_info=True)
         await write_guardrail_log(message_id=mid, guardrail_type="output", result="passed")
-        return {"output_blocked": False, "output_rewritten": False, "feedback_message": None}
+        return {
+            "output_blocked": False,
+            "output_rewritten": False,
+            "feedback_message": None,
+            "checks_skipped": True,
+        }
 
     any_violation = not check.get("factual_consistent", True) or check.get("safety_violation", False)
 
@@ -128,6 +133,7 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
     rag_answer = state.get("draft_answer") or ""
     passages = "\n\n".join(f"[{c.get('letter_year')}] {c.get('passage_snippet', '')}" for c in chunks)
 
+    checks_skipped = bool(state.get("checks_skipped"))
     try:
         llm = get_guardrail_model()
         resp = await llm.ainvoke(
@@ -147,6 +153,7 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
         score = float(result["score"])
     except Exception as exc:
         logger.warning("faithfulness_guardrail LLM call failed (%s) — falling back to threshold check", exc)
+        checks_skipped = True
         strong = [c for c in chunks if (c.get("similarity_score") or 0.0) >= settings.faithfulness_score_threshold]
         grounded = len(strong) >= settings.faithfulness_min_strong_hits
         score = len(strong) / len(chunks) if chunks else 0.0
@@ -169,4 +176,4 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
         confidence=score,
         blocked_reason=None if grounded else f"answer not supported by the letters, score {score:.2f}",
     )
-    return {"grounded": grounded, "sources": sources if grounded else []}
+    return {"grounded": grounded, "sources": sources if grounded else [], "checks_skipped": checks_skipped}
