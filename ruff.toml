@@ -1,0 +1,14 @@
+target-version = "py313"
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+# E501: the formatter wraps code; long strings (prompts, messages) stay readable on one line.
+# B008: Depends() and Query() in defaults are the FastAPI pattern.
+ignore = ["E501", "B008"]
+
+[lint.per-file-ignores]
+# Imports there must run after the logging or sys.path setup.
+"app/main.py" = ["E402"]
+"alembic/env.py" = ["E402"]
+"scripts/*" = ["E402"]
