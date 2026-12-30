@@ -7,7 +7,7 @@ import logging
 from collections.abc import AsyncIterator
 from uuid import UUID
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessageChunk, HumanMessage
 
 from app.core.database import AsyncSessionLocal
 from app.modules.agents.graph.state import TURN_DEFAULTS
@@ -77,7 +77,7 @@ class TurnOrchestrationService:
         inputs = {**TURN_DEFAULTS, "messages": [HumanMessage(content=query)], "query": query}
 
         final_state: dict = {}
-        synthesis_started = False
+        streamed_text = ""
         progress_state = {"plan_emitted": False, "context_emitted": False}
 
         try:
@@ -88,9 +88,16 @@ class TurnOrchestrationService:
                 if typ == "messages":
                     msg_chunk, metadata = chunk
                     node = metadata.get("langgraph_node", "")
-                    content = getattr(msg_chunk, "content", None)
-                    if node == "synthesizer" and isinstance(content, str) and content:
-                        synthesis_started = True
+                    content = msg_chunk.content
+                    # LangGraph also emits the complete messages that a node returns. They are AIMessage
+                    # objects, not chunks, and would repeat the whole answer after its tokens.
+                    if (
+                        node == "synthesizer"
+                        and isinstance(msg_chunk, AIMessageChunk)
+                        and isinstance(content, str)
+                        and content
+                    ):
+                        streamed_text += content
                         yield _sse({"type": "token", "content": content})
 
                 elif typ == "values":
@@ -160,12 +167,12 @@ class TurnOrchestrationService:
 
         approved_text = final_state.get("draft_answer") or ""
 
-        # Output guardrail rewrote content that was already streamed to the client
-        if synthesis_started and final_state.get("output_rewritten"):
+        # The client has a rejected draft, or a part of a failed one: replace it with the final text
+        if streamed_text and streamed_text != approved_text:
             yield _sse({"type": "replace", "content": approved_text})
 
         # No synthesis tokens were sent (cache hit or edge case) — stream text now
-        if not synthesis_started and approved_text:
+        if not streamed_text and approved_text:
             for piece in _chunk_text(approved_text):
                 yield _sse({"type": "token", "content": piece + " "})
 
