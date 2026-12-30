@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class ToolRegistry:
-    """Holds all MCP tools and provides raises if the MCP client is not ready."""
+    """Holds all MCP tools; reading an empty registry is an error."""
 
     def __init__(self, tools: dict[str, BaseTool] | None = None) -> None:
         self._tools: dict[str, BaseTool] = dict(tools) if tools else {}
