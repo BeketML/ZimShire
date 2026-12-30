@@ -1,3 +1,4 @@
+# API
 fastapi
 uvicorn[standard]
 sqlalchemy[asyncio]
@@ -7,23 +8,27 @@ pydantic-settings
 pgvector
 psycopg[binary,pool]
 httpx
+python-json-logger
+
+# Agents
 langgraph
 langgraph-checkpoint-postgres
-langchain
 langchain-core
 langchain-openai
 langchain-mcp-adapters
+langfuse
+
+# MCP server
 fastmcp[apps]
-litellm
 qdrant-client
 fastembed
+numpy
 yfinance
-langfuse
-python-json-logger
-duckduckgo-search
-tiktoken
+
+# Ingestion scripts
+requests
 beautifulsoup4
 pymupdf
-langchain-text-splitters 
+nltk
 tiktoken
-fastembed
+langchain-text-splitters
