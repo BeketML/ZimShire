@@ -46,3 +46,28 @@ class ZimShireState(TypedDict):
     output_blocked: NotRequired[bool]
     output_blocked_reason: NotRequired[str | None]
     output_rewritten: NotRequired[bool]
+
+
+# The checkpointer keeps the state of a chat between turns. These values go into the graph
+# input, so a turn never sees the plan, chunks, flags or retry counter of the previous one.
+TURN_DEFAULTS: dict = {
+    "user_profile": {},
+    "collected_context": {},
+    "rag_agent_chunks": [],
+    "rag_invoked": False,
+    "web_agent_sources": [],
+    "draft_answer": "",
+    "grounded": None,
+    "sources": [],
+    "feedback_message": None,
+    "retry_count": 0,
+    "subagent_plan": {},
+    "subagent_results": [],
+    "direct_answer_possible": False,
+    "cache_hit": False,
+    "input_blocked": False,
+    "input_blocked_reason": None,
+    "output_blocked": False,
+    "output_blocked_reason": None,
+    "output_rewritten": False,
+}

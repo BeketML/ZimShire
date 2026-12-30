@@ -10,6 +10,7 @@ from uuid import UUID
 from langchain_core.messages import HumanMessage
 
 from app.core.database import AsyncSessionLocal
+from app.modules.agents.graph.state import TURN_DEFAULTS
 from app.modules.messages import repository as msg_repo
 from app.modules.messages.service import persist_assistant_turn
 from app.services.langfuse_service import flush as langfuse_flush
@@ -73,7 +74,7 @@ class TurnOrchestrationService:
                 "langfuse_session_id": str(chat_id),
             },
         }
-        inputs = {"messages": [HumanMessage(content=query)], "query": query}
+        inputs = {**TURN_DEFAULTS, "messages": [HumanMessage(content=query)], "query": query}
 
         final_state: dict = {}
         synthesis_started = False
