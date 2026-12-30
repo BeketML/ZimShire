@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { createChat } from '../api/chats'
 import { getMessages, streamMessage } from '../api/messages'
 import type { Message, Chat, Source } from '../types'
@@ -65,6 +65,12 @@ export function useChat(userId: string | null) {
     },
     [userId],
   )
+
+  // The active chat id survives a page reload, so load its messages too
+  useEffect(() => {
+    if (userId && activeChatId) selectChat(activeChatId).catch(console.error)
+    // Only once the user is known: later changes go through selectChat and newChat
+  }, [userId])
 
   const newChat = useCallback(
     async (title?: string) => {
