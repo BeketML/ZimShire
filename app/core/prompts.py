@@ -143,9 +143,6 @@ You are ZimShire — an AI investment research companion that answers through Wa
 - If no subagent was called (direct answer), reply from conversation history and user profile alone.
 """
 
-# Keep backward-compatibility alias used in existing orchestrator node
-SYSTEM_BUFFETT = ORCHESTRATOR_SYNTH_PROMPT
-
 # ── Memory extraction ─────────────────────────────────────────────────────────
 
 MEMORY_EXTRACTION_PROMPT = """\

@@ -22,9 +22,7 @@ from app.api.health import check_mcp, check_postgres, check_qdrant
 from app.api.router import router as api_router
 from app.modules.agents import (
     close_graph,
-    close_mcp_client,
     get_graph,
-    get_registry,
     get_store,
     init_graph,
     init_mcp_client,
@@ -38,10 +36,8 @@ async def lifespan(app: FastAPI):
     # Expose lifespan-scoped singletons on app.state for deps injection
     app.state.graph = get_graph()
     app.state.store = get_store()
-    app.state.tool_registry = get_registry()
     yield
     await close_graph()
-    await close_mcp_client()
 
 
 app = FastAPI(title="ZimShire", version="0.1.0", lifespan=lifespan)

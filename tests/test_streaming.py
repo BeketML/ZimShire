@@ -28,7 +28,6 @@ def _patched_app():
 
     app.state.graph = MagicMock()
     app.state.store = MagicMock()
-    app.state.tool_registry = MagicMock()
     return app
 
 

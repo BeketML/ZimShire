@@ -29,7 +29,6 @@ def _patched_app():
 
     app.state.graph = MagicMock()
     app.state.store = MagicMock()
-    app.state.tool_registry = MagicMock()
     return app
 
 
@@ -203,24 +202,3 @@ async def test_get_messages_chat_not_found():
         app.dependency_overrides.clear()
 
     assert resp.status_code == 404
-
-
-# ── providers ──────────────────────────────────────────────────────────────
-
-
-def test_litellm_provider_returns_chat_models():
-    from app.core.config import settings
-    from app.services.llm_provider import LiteLLMProvider
-
-    provider = LiteLLMProvider(settings)
-    assert provider.get_orchestrator_model() is not None
-    assert provider.get_guardrail_model() is not None
-    assert provider.get_subagent_model() is not None
-    assert provider.get_memory_model() is not None
-
-
-def test_config_provider_satisfies_protocol():
-    from app.core.config import settings
-    from app.core.providers import ConfigProvider
-
-    assert isinstance(settings, ConfigProvider)

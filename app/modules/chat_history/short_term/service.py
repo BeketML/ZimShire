@@ -22,19 +22,6 @@ class ShortTermMemoryService:
         ctx = self._extract(messages, limit=limit_turn_pairs)
         return ctx.format_for_prompt()
 
-    def get_recent_turn_messages(
-        self,
-        messages: list[BaseMessage],
-        *,
-        limit_turn_pairs: int = 5,
-    ) -> list[BaseMessage]:
-        ctx = self._extract(messages, limit=limit_turn_pairs)
-        result: list[BaseMessage] = []
-        for pair in ctx.turn_pairs:
-            result.append(HumanMessage(content=pair.human))
-            result.append(AIMessage(content=pair.assistant))
-        return result
-
     def _extract(
         self,
         messages: list[BaseMessage],

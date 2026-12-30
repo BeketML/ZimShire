@@ -88,33 +88,3 @@ def flush() -> None:
         get_client().flush()
     except Exception as exc:
         logger.warning("Langfuse flush failed: %s", exc)
-
-
-def sanitize_state(state: dict) -> dict:
-    """Truncate large list fields so the Langfuse payload stays small."""
-    out = {}
-    for k, v in state.items():
-        if k == "messages":
-            out[k] = f"[{len(v)} messages]" if isinstance(v, list) else v
-        elif k == "rag_agent_chunks":
-            out[k] = f"[{len(v)} chunks]" if isinstance(v, list) else v
-        elif isinstance(v, str) and len(v) > 800:
-            out[k] = v[:800] + "…"
-        else:
-            out[k] = v
-    return out
-
-
-# Keep for backward compat (called by guardrail nodes)
-def new_trace(
-    *,
-    user_id: str | None = None,
-    session_id: str | None = None,
-    name: str = "zimshire_turn",
-) -> tuple[str, object | None]:
-    """Legacy helper — returns (placeholder_id, handler).
-
-    The real trace_id is only known after the run; use get_trace_id(handler).
-    """
-    handler = make_callback_handler()
-    return f"local-{uuid.uuid4()}", handler

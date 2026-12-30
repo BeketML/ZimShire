@@ -18,7 +18,7 @@ async def run_rag_subagent(
     years: list[int] | None = None,
     config: RunnableConfig,
 ) -> SubagentResult:
-    tools = get_agent_tools("rag", wrap_market_cache=False)
+    tools = get_agent_tools("rag")
     tool_block = format_tool_names_for_prompt(tools)
     system_prompt = f"{RAG_SUBAGENT_PROMPT}\n\n## Tools available for this run\n{tool_block}"
 
@@ -53,7 +53,7 @@ async def run_market_subagent(
     data_type: str = "info",
     config: RunnableConfig,
 ) -> SubagentResult:
-    tools = get_agent_tools("market", data_type=data_type, wrap_market_cache=True)
+    tools = get_agent_tools("market", data_type=data_type)
     tool_block = format_tool_names_for_prompt(tools)
     system_prompt = f"{MARKET_SUBAGENT_PROMPT}\n\n## Tools available for this run\n{tool_block}"
 
@@ -88,7 +88,7 @@ async def run_web_subagent(
     sub_query: str,
     config: RunnableConfig,
 ) -> SubagentResult:
-    tools = get_agent_tools("web", wrap_market_cache=False)
+    tools = get_agent_tools("web")
     tool_block = format_tool_names_for_prompt(tools)
     system_prompt = f"{WEB_SUBAGENT_PROMPT}\n\n## Tools available for this run\n{tool_block}"
 

@@ -68,7 +68,6 @@ def get_agent_tools(
     agent: AgentName,
     *,
     data_type: str | None = None,
-    wrap_market_cache: bool = True,
 ) -> list[BaseTool]:
     tools = get_all_tools()
     matched = [t for name, t in tools.items() if matches_agent(name, t, agent)]
@@ -76,7 +75,7 @@ def get_agent_tools(
     if agent == "market":
         allowed_names = _filter_market_by_data_type({t.name for t in matched}, data_type)
         matched = [t for t in matched if t.name in allowed_names]
-        if wrap_market_cache and data_type:
+        if data_type:
             dt = data_type
             matched = [_wrap_market_tool(t, dt) for t in matched]
 
