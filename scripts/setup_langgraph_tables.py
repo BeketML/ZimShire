@@ -24,6 +24,7 @@ Usage (from repo root):
 
 Requires: Postgres running, pgvector extension (see init.sql).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -77,8 +78,7 @@ def resolve_database_url(cli_url: str | None) -> str:
         return settings.database_url
     except Exception as exc:  # noqa: BLE001
         raise SystemExit(
-            "DATABASE_URL not set. Pass --database-url or define it in .env "
-            f"(app.core.config failed: {exc})"
+            f"DATABASE_URL not set. Pass --database-url or define it in .env (app.core.config failed: {exc})"
         ) from exc
 
 
@@ -168,10 +168,7 @@ def main() -> None:
     parser.add_argument(
         "--database-url",
         default=None,
-        help=(
-            "SQLAlchemy or psycopg URL. "
-            "Default: DATABASE_URL env or app.core.config.settings."
-        ),
+        help=("SQLAlchemy or psycopg URL. Default: DATABASE_URL env or app.core.config.settings."),
     )
     parser.add_argument(
         "--verify-only",
@@ -184,10 +181,7 @@ def main() -> None:
     try:
         asyncio.run(async_main(database_url, args.verify_only))
     except psycopg.OperationalError as exc:
-        raise SystemExit(
-            f"Cannot connect to Postgres: {exc}\n"
-            "Start infra: docker compose up -d postgres"
-        ) from exc
+        raise SystemExit(f"Cannot connect to Postgres: {exc}\nStart infra: docker compose up -d postgres") from exc
 
 
 if __name__ == "__main__":

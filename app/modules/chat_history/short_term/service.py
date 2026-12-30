@@ -1,4 +1,5 @@
 """Short-term memory service — last N turn-pairs from graph state messages."""
+
 from __future__ import annotations
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
@@ -47,7 +48,11 @@ class ShortTermMemoryService:
             if isinstance(msg, HumanMessage):
                 pending_human = msg.content if isinstance(msg.content, str) else str(msg.content)
             elif isinstance(msg, AIMessage) and pending_human is not None:
-                pairs.append(TurnPair(human=pending_human, assistant=msg.content if isinstance(msg.content, str) else str(msg.content)))
+                pairs.append(
+                    TurnPair(
+                        human=pending_human, assistant=msg.content if isinstance(msg.content, str) else str(msg.content)
+                    )
+                )
                 pending_human = None
 
         # Keep only the most recent N pairs

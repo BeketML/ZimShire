@@ -1,4 +1,5 @@
 """Repository Protocol interfaces — one per domain (chat, message, user)."""
+
 from __future__ import annotations
 
 from typing import Protocol
@@ -9,9 +10,7 @@ from app.models.models import Chat, Message, User
 
 class ChatRepositoryProtocol(Protocol):
     async def get(self, chat_id: UUID) -> Chat | None: ...
-    async def create(
-        self, *, user_id: UUID, chat_title: str | None, model: str, provider: str
-    ) -> Chat: ...
+    async def create(self, *, user_id: UUID, chat_title: str | None, model: str, provider: str) -> Chat: ...
     async def touch(self, chat_id: UUID) -> None: ...
 
 

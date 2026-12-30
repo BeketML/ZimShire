@@ -1,4 +1,5 @@
 """ZimShireState — canonical source: docs/agent_architecture.md §3."""
+
 from __future__ import annotations
 
 from typing import Annotated, NotRequired, TypedDict
@@ -34,8 +35,8 @@ class ZimShireState(TypedDict):
     retry_count: NotRequired[int]
 
     # Orchestrator planner output (Etap C)
-    subagent_plan: NotRequired[dict]            # serialised OrchestratorPlan
-    subagent_results: NotRequired[list[dict]]   # serialised SubagentResult[]
+    subagent_plan: NotRequired[dict]  # serialised OrchestratorPlan
+    subagent_results: NotRequired[list[dict]]  # serialised SubagentResult[]
     direct_answer_possible: NotRequired[bool]
 
     # Guardrail / cache flags

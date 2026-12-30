@@ -1,4 +1,5 @@
 """Unit tests for ToolRegistry and tag-based filtering."""
+
 from __future__ import annotations
 
 import pytest

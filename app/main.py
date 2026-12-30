@@ -11,9 +11,7 @@ from app.core.config import settings
 
 def _configure_logging() -> None:
     handler = logging.StreamHandler()
-    handler.setFormatter(
-        jsonlogger.JsonFormatter("%(asctime)s %(name)s %(levelname)s %(message)s")
-    )
+    handler.setFormatter(jsonlogger.JsonFormatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.INFO)
@@ -23,7 +21,15 @@ def _configure_logging() -> None:
 _configure_logging()
 from app.api.health import check_mcp, check_postgres, check_qdrant
 from app.api.router import router as api_router
-from app.modules.agents import close_graph, close_mcp_client, get_graph, get_registry, get_store, init_graph, init_mcp_client
+from app.modules.agents import (
+    close_graph,
+    close_mcp_client,
+    get_graph,
+    get_registry,
+    get_store,
+    init_graph,
+    init_mcp_client,
+)
 
 
 @asynccontextmanager

@@ -1,4 +1,5 @@
 """Synthesizer node — final answer from collected_context + profile + history."""
+
 from __future__ import annotations
 
 import logging
@@ -31,9 +32,7 @@ def _build_synth_prompt(state: ZimShireState) -> str:
     web_ctx = ctx.get("web", "(not used)")
 
     feedback = state.get("feedback_message")
-    feedback_section = (
-        f"\n\n## Guardrail feedback — rewrite required\n{feedback}" if feedback else ""
-    )
+    feedback_section = f"\n\n## Guardrail feedback — rewrite required\n{feedback}" if feedback else ""
 
     return (
         f"{ORCHESTRATOR_SYNTH_PROMPT}\n\n"
@@ -44,8 +43,7 @@ def _build_synth_prompt(state: ZimShireState) -> str:
         f"## Collected context\n"
         f"### RAG (Buffett letters)\n{rag_ctx}\n\n"
         f"### Market data\n{market_ctx}\n\n"
-        f"### Web search\n{web_ctx}"
-        + feedback_section
+        f"### Web search\n{web_ctx}" + feedback_section
     )
 
 

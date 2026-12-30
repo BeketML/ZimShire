@@ -15,6 +15,7 @@ from mcp_server.core.mcp import mcp
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 
+
 def _kv_rows(d: dict) -> list[dict]:
     """Flatten a dict into [{field, value}] rows, skipping None values."""
     return [{"field": str(k), "value": str(v)} for k, v in d.items() if v is not None]
@@ -43,10 +44,7 @@ def _financials_to_rows(raw: dict) -> tuple[list[dict], list[DataTableColumn]]:
         rows.append(row)
 
     col_keys: list[str] = list(rows[0].keys()) if rows else ["metric"]
-    columns = [
-        DataTableColumn(key=k, header=k, sortable=(k == "metric"))
-        for k in col_keys
-    ]
+    columns = [DataTableColumn(key=k, header=k, sortable=(k == "metric")) for k in col_keys]
     return rows, columns
 
 
@@ -64,6 +62,7 @@ def _auto_table(items: list[dict], *, search: bool = True, paginated: bool = Fal
 
 # ── Stock info ─────────────────────────────────────────────────────────────
 
+
 @mcp.tool(name="get_stock_info_ui", app=True, tags={"market", "fundamentals", "ui"})
 async def get_stock_info_ui(ticker: str) -> PrefabApp:
     """Full company overview: sector, market cap, P/E, EPS, dividend yield, description, CEO."""
@@ -79,6 +78,7 @@ async def get_stock_info_ui(ticker: str) -> PrefabApp:
 
 
 # ── Stock price ────────────────────────────────────────────────────────────
+
 
 @mcp.tool(name="get_stock_price_ui", app=True, tags={"market", "price", "ui"})
 async def get_stock_price_ui(ticker: str) -> PrefabApp:
@@ -96,12 +96,12 @@ async def get_stock_price_ui(ticker: str) -> PrefabApp:
             return str(v)
 
     price_fields = [
-        ("Last Price",    d.get("last_price") or d.get("lastPrice")),
-        ("Prev Close",    d.get("previous_close") or d.get("previousClose")),
-        ("52W High",      d.get("year_high") or d.get("fiftyTwoWeekHigh")),
-        ("52W Low",       d.get("year_low") or d.get("fiftyTwoWeekLow")),
-        ("Market Cap",    d.get("market_cap") or d.get("marketCap")),
-        ("Shares Out",    d.get("shares") or d.get("sharesOutstanding")),
+        ("Last Price", d.get("last_price") or d.get("lastPrice")),
+        ("Prev Close", d.get("previous_close") or d.get("previousClose")),
+        ("52W High", d.get("year_high") or d.get("fiftyTwoWeekHigh")),
+        ("52W Low", d.get("year_low") or d.get("fiftyTwoWeekLow")),
+        ("Market Cap", d.get("market_cap") or d.get("marketCap")),
+        ("Shares Out", d.get("shares") or d.get("sharesOutstanding")),
     ]
 
     with PrefabApp() as ui:
@@ -114,6 +114,7 @@ async def get_stock_price_ui(ticker: str) -> PrefabApp:
 
 
 # ── Stock history ──────────────────────────────────────────────────────────
+
 
 @mcp.tool(name="get_stock_history_ui", app=True, tags={"market", "price", "ui"})
 async def get_stock_history_ui(
@@ -146,6 +147,7 @@ async def get_stock_history_ui(
 
 # ── Income statement ───────────────────────────────────────────────────────
 
+
 @mcp.tool(name="get_income_statement_ui", app=True, tags={"market", "financials", "ui"})
 async def get_income_statement_ui(ticker: str, quarterly: bool = False) -> PrefabApp:
     """Income statement (revenue, gross profit, EBITDA, net income) by period."""
@@ -161,6 +163,7 @@ async def get_income_statement_ui(ticker: str, quarterly: bool = False) -> Prefa
 
 
 # ── Balance sheet ──────────────────────────────────────────────────────────
+
 
 @mcp.tool(name="get_balance_sheet_ui", app=True, tags={"market", "financials", "ui"})
 async def get_balance_sheet_ui(ticker: str, quarterly: bool = False) -> PrefabApp:
@@ -178,6 +181,7 @@ async def get_balance_sheet_ui(ticker: str, quarterly: bool = False) -> PrefabAp
 
 # ── Cash flow ──────────────────────────────────────────────────────────────
 
+
 @mcp.tool(name="get_cashflow_ui", app=True, tags={"market", "financials", "ui"})
 async def get_cashflow_ui(ticker: str, quarterly: bool = False) -> PrefabApp:
     """Cash flow statement (operating, capex, free cash flow) by period."""
@@ -193,6 +197,7 @@ async def get_cashflow_ui(ticker: str, quarterly: bool = False) -> PrefabApp:
 
 
 # ── Earnings estimate ──────────────────────────────────────────────────────
+
 
 @mcp.tool(name="get_earnings_estimate_ui", app=True, tags={"market", "analysis", "ui"})
 async def get_earnings_estimate_ui(ticker: str) -> PrefabApp:
@@ -210,6 +215,7 @@ async def get_earnings_estimate_ui(ticker: str) -> PrefabApp:
 
 # ── Institutional holders ──────────────────────────────────────────────────
 
+
 @mcp.tool(name="get_institutional_holders_ui", app=True, tags={"market", "holders", "ui"})
 async def get_institutional_holders_ui(ticker: str) -> PrefabApp:
     """Top institutional holders: fund name, shares, % of float, value, date reported."""
@@ -224,6 +230,7 @@ async def get_institutional_holders_ui(ticker: str) -> PrefabApp:
 
 
 # ── Insider transactions ───────────────────────────────────────────────────
+
 
 @mcp.tool(name="get_insider_transactions_ui", app=True, tags={"market", "holders", "ui"})
 async def get_insider_transactions_ui(ticker: str) -> PrefabApp:
@@ -240,6 +247,7 @@ async def get_insider_transactions_ui(ticker: str) -> PrefabApp:
 
 # ── Stock news ─────────────────────────────────────────────────────────────
 
+
 @mcp.tool(name="get_stock_news_ui", app=True, tags={"market", "news", "ui"})
 async def get_stock_news_ui(ticker: str, count: int = 10) -> PrefabApp:
     """Latest news articles for a ticker from Yahoo Finance."""
@@ -255,6 +263,7 @@ async def get_stock_news_ui(ticker: str, count: int = 10) -> PrefabApp:
 
 # ── Lookup ticker ──────────────────────────────────────────────────────────
 
+
 @mcp.tool(name="lookup_ticker_ui", app=True, tags={"market", "screener", "ui"})
 async def lookup_ticker_ui(query: str) -> PrefabApp:
     """Look up ticker symbols by company name or keyword."""
@@ -266,5 +275,3 @@ async def lookup_ticker_ui(query: str) -> PrefabApp:
         with Column():
             _auto_table(data, search=True)
     return ui
-
-

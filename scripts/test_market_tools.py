@@ -2,6 +2,7 @@
 Test runner for mcp_server/market/tools.py
 Calls each tool directly (bypassing FastMCP), prints a summary, and flags empty/broken responses.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -70,10 +71,19 @@ async def run_all():
     print(f"\n{SEP}\n[1] get_stock_info")
     try:
         data = _to_json(dict(yf.Ticker(TICKER).info))
-        _print_dict("get_stock_info", data, [
-            "sector", "industry", "marketCap", "trailingPE",
-            "dividendYield", "fullTimeEmployees", "longBusinessSummary",
-        ])
+        _print_dict(
+            "get_stock_info",
+            data,
+            [
+                "sector",
+                "industry",
+                "marketCap",
+                "trailingPE",
+                "dividendYield",
+                "fullTimeEmployees",
+                "longBusinessSummary",
+            ],
+        )
     except Exception as e:
         print(f"[FAIL] get_stock_info: {e}")
 
@@ -89,10 +99,18 @@ async def run_all():
             except Exception:
                 pass
         data = _to_json(result)
-        _print_dict("get_stock_price", data, [
-            "lastPrice", "previousClose", "yearHigh",
-            "yearLow", "marketCap", "shares",
-        ])
+        _print_dict(
+            "get_stock_price",
+            data,
+            [
+                "lastPrice",
+                "previousClose",
+                "yearHigh",
+                "yearLow",
+                "marketCap",
+                "shares",
+            ],
+        )
     except Exception as e:
         print(f"[FAIL] get_stock_price: {e}")
 
@@ -153,9 +171,17 @@ async def run_all():
     print(f"\n{SEP}\n[7] get_earnings_estimate")
     try:
         data = _df_to_dict(yf.Ticker(TICKER).earnings_estimate)
-        _print_dict("get_earnings_estimate", data, [
-            "avg", "low", "high", "numberOfAnalysts", "growth",
-        ])
+        _print_dict(
+            "get_earnings_estimate",
+            data,
+            [
+                "avg",
+                "low",
+                "high",
+                "numberOfAnalysts",
+                "growth",
+            ],
+        )
     except Exception as e:
         print(f"[FAIL] get_earnings_estimate: {e}")
 

@@ -1,4 +1,5 @@
 """One async handler per persist command — each does exactly one DB concern."""
+
 from __future__ import annotations
 
 import logging
@@ -23,9 +24,7 @@ from app.modules.rag_retrievals.repository import bulk_create as bulk_create_rag
 logger = logging.getLogger(__name__)
 
 
-async def handle_create_assistant_message(
-    session: AsyncSession, cmd: CreateAssistantMessageCommand
-) -> Message:
+async def handle_create_assistant_message(session: AsyncSession, cmd: CreateAssistantMessageCommand) -> Message:
     return await create_assistant_message(
         session,
         chat_id=cmd.chat_id,
@@ -35,9 +34,7 @@ async def handle_create_assistant_message(
     )
 
 
-async def handle_insert_rag_retrievals(
-    session: AsyncSession, cmd: InsertRAGRetrievalsCommand
-) -> None:
+async def handle_insert_rag_retrievals(session: AsyncSession, cmd: InsertRAGRetrievalsCommand) -> None:
     if not cmd.chunks:
         return
     await bulk_create_rag(
@@ -63,9 +60,7 @@ async def handle_write_semantic_cache(cmd: WriteSemanticCacheCommand) -> None:
         logger.warning("semantic_cache insert failed: %s", exc)
 
 
-async def handle_update_long_term_memory(
-    cmd: UpdateLongTermMemoryCommand, store
-) -> None:
+async def handle_update_long_term_memory(cmd: UpdateLongTermMemoryCommand, store) -> None:
     svc = LongTermMemoryService(store)
     await svc.persist_from_turn(
         user_id=str(cmd.user_id),

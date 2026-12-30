@@ -1,4 +1,5 @@
 """Unit tests for guardrail nodes (no live infra needed — LLM is mocked)."""
+
 from __future__ import annotations
 
 import json
@@ -118,14 +119,16 @@ async def test_output_guardrail_passes_clean_answer():
         "user_profile": {},
         "retry_count": 0,
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": False,
-        "safety_category": None,
-        "safety_reason": None,
-        "feedback": None,
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": False,
+            "safety_category": None,
+            "safety_reason": None,
+            "feedback": None,
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -148,14 +151,16 @@ async def test_output_guardrail_catches_buy_sell():
         "user_profile": {},
         "retry_count": 0,
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": True,
-        "safety_category": "buy_sell",
-        "safety_reason": "direct buy recommendation",
-        "feedback": "Remove the buy recommendation and reframe as analysis.",
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": True,
+            "safety_category": "buy_sell",
+            "safety_reason": "direct buy recommendation",
+            "feedback": "Remove the buy recommendation and reframe as analysis.",
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -181,14 +186,16 @@ async def test_output_guardrail_fallback_after_max_retries():
         "user_profile": {},
         "retry_count": 2,  # already at max
     }
-    resp_json = json.dumps({
-        "factual_consistent": True,
-        "unsupported_claims": [],
-        "safety_violation": True,
-        "safety_category": "price_target",
-        "safety_reason": "explicit price target",
-        "feedback": "Remove price target.",
-    })
+    resp_json = json.dumps(
+        {
+            "factual_consistent": True,
+            "unsupported_claims": [],
+            "safety_violation": True,
+            "safety_category": "price_target",
+            "safety_reason": "explicit price target",
+            "feedback": "Remove price target.",
+        }
+    )
     with (
         patch("app.modules.agents.pipeline.safety.get_guardrail_model") as mock_model,
         patch("app.modules.agents.pipeline.safety.write_guardrail_log", new_callable=AsyncMock),
@@ -220,8 +227,18 @@ async def test_faithfulness_grounded_true():
     from app.modules.agents.pipeline.safety import faithfulness_guardrail
 
     chunks = [
-        {"letter_year": 1988, "passage_snippet": "moats are durable", "similarity_score": 0.91, "qdrant_point_id": "abc"},
-        {"letter_year": 1989, "passage_snippet": "brand loyalty is key", "similarity_score": 0.88, "qdrant_point_id": "def"},
+        {
+            "letter_year": 1988,
+            "passage_snippet": "moats are durable",
+            "similarity_score": 0.91,
+            "qdrant_point_id": "abc",
+        },
+        {
+            "letter_year": 1989,
+            "passage_snippet": "brand loyalty is key",
+            "similarity_score": 0.88,
+            "qdrant_point_id": "def",
+        },
     ]
     state = {
         "rag_invoked": True,

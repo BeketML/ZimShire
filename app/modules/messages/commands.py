@@ -1,4 +1,5 @@
 """Command objects for the persist-turn pipeline (one per DB concern)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

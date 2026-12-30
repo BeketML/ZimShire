@@ -1,4 +1,5 @@
 """LiteLLM gateway wrapper — per-role ChatOpenAI factories."""
+
 from __future__ import annotations
 
 from functools import lru_cache

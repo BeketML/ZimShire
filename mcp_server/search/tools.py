@@ -28,6 +28,7 @@ def _base_params(query: str, region: str, date_filter: str | None) -> dict:
 # Organic search                                                       #
 # ------------------------------------------------------------------ #
 
+
 @mcp.tool(name="web_search", tags={"web"})
 async def web_search(
     query: str,
@@ -50,19 +51,22 @@ async def web_search(
 
     results: list[WebOrganicResult] = []
     for item in data.get("organic_results", [])[:max_results]:
-        results.append({
-            "title": item.get("title", ""),
-            "url": item.get("link", ""),
-            "snippet": item.get("snippet", ""),
-            "date": item.get("date"),
-            "favicon": item.get("favicon"),
-        })
+        results.append(
+            {
+                "title": item.get("title", ""),
+                "url": item.get("link", ""),
+                "snippet": item.get("snippet", ""),
+                "date": item.get("date"),
+                "favicon": item.get("favicon"),
+            }
+        )
     return [dict(r) for r in results]
 
 
 # ------------------------------------------------------------------ #
 # News search                                                          #
 # ------------------------------------------------------------------ #
+
 
 @mcp.tool(name="web_search_news", tags={"web"})
 async def web_search_news(
@@ -85,20 +89,23 @@ async def web_search_news(
 
     results: list[WebNewsResult] = []
     for item in data.get("news_results", [])[:max_results]:
-        results.append({
-            "title": item.get("title", ""),
-            "url": item.get("link", ""),
-            "snippet": item.get("snippet", ""),
-            "source": item.get("source", ""),
-            "date": item.get("date", ""),
-            "thumbnail": item.get("thumbnail"),
-        })
+        results.append(
+            {
+                "title": item.get("title", ""),
+                "url": item.get("link", ""),
+                "snippet": item.get("snippet", ""),
+                "source": item.get("source", ""),
+                "date": item.get("date", ""),
+                "thumbnail": item.get("thumbnail"),
+            }
+        )
     return [dict(r) for r in results]
 
 
 # ------------------------------------------------------------------ #
 # Knowledge graph                                                      #
 # ------------------------------------------------------------------ #
+
 
 @mcp.tool(name="web_search_knowledge", tags={"web"})
 async def web_search_knowledge(query: str) -> dict | None:

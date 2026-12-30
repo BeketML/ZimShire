@@ -1,4 +1,5 @@
 """TurnOrchestrationService — owns the full lifecycle of one research turn."""
+
 from __future__ import annotations
 
 import json
@@ -28,11 +29,7 @@ _SUBAGENT_LABELS: dict[str, str] = {
 
 def _chunk_text(text: str, words_per_chunk: int = 4) -> list[str]:
     words = text.split(" ")
-    return (
-        [" ".join(words[i : i + words_per_chunk]) for i in range(0, len(words), words_per_chunk)]
-        if words
-        else []
-    )
+    return [" ".join(words[i : i + words_per_chunk]) for i in range(0, len(words), words_per_chunk)] if words else []
 
 
 def _sse(event: dict) -> str:
@@ -53,9 +50,7 @@ class TurnOrchestrationService:
         query: str,
     ) -> AsyncIterator[str]:
         async with AsyncSessionLocal() as session:
-            human = await msg_repo.create_human_message(
-                session, chat_id=chat_id, content=query
-            )
+            human = await msg_repo.create_human_message(session, chat_id=chat_id, content=query)
             await session.commit()
             human_message_id = human.message_id
 
@@ -88,9 +83,7 @@ class TurnOrchestrationService:
             # stream_mode=["messages", "values"] yields (typ, chunk) tuples:
             #   "messages" → (AIMessageChunk, metadata) — real LLM tokens per node
             #   "values"   → full state dict after each node — used for progress events
-            async for typ, chunk in self._graph.astream(
-                inputs, config=config, stream_mode=["messages", "values"]
-            ):
+            async for typ, chunk in self._graph.astream(inputs, config=config, stream_mode=["messages", "values"]):
                 if typ == "messages":
                     msg_chunk, metadata = chunk
                     node = metadata.get("langgraph_node", "")
@@ -105,30 +98,43 @@ class TurnOrchestrationService:
                     # Orchestrator plan landed → subagents about to start
                     if chunk.get("subagent_plan") and not progress_state["plan_emitted"]:
                         progress_state["plan_emitted"] = True
-                        for item in (chunk["subagent_plan"].get("subagents") or []):
+                        for item in chunk["subagent_plan"].get("subagents") or []:
                             if item.get("enabled"):
                                 label = _SUBAGENT_LABELS.get(item["name"])
                                 if label:
-                                    yield _sse({
-                                        "type": "progress",
-                                        "stage": item["name"],
-                                        "message": label,
-                                    })
+                                    yield _sse(
+                                        {
+                                            "type": "progress",
+                                            "stage": item["name"],
+                                            "message": label,
+                                        }
+                                    )
 
                     # Subagents done → synthesis about to start
                     if chunk.get("collected_context") and not progress_state["context_emitted"]:
                         progress_state["context_emitted"] = True
-                        yield _sse({
-                            "type": "progress",
-                            "stage": "synthesizing",
-                            "message": "Composing answer…",
-                        })
+                        yield _sse(
+                            {
+                                "type": "progress",
+                                "stage": "synthesizing",
+                                "message": "Composing answer…",
+                            }
+                        )
 
         except Exception as exc:
             logger.exception("graph run failed: %s", exc)
             trace_id = get_trace_id(handler)
             yield _sse({"type": "error", "detail": str(exc)})
-            yield _sse({"type": "done", "message_id": None, "grounded": None, "sources": [], "langfuse_trace_id": trace_id, "cache_hit": False})
+            yield _sse(
+                {
+                    "type": "done",
+                    "message_id": None,
+                    "grounded": None,
+                    "sources": [],
+                    "langfuse_trace_id": trace_id,
+                    "cache_hit": False,
+                }
+            )
             langfuse_flush()
             return
 
@@ -138,7 +144,16 @@ class TurnOrchestrationService:
         if final_state.get("input_blocked"):
             reason = final_state.get("input_blocked_reason") or "Query rejected by input guardrail."
             yield _sse({"type": "blocked", "reason": reason})
-            yield _sse({"type": "done", "message_id": None, "grounded": None, "sources": [], "langfuse_trace_id": trace_id, "cache_hit": False})
+            yield _sse(
+                {
+                    "type": "done",
+                    "message_id": None,
+                    "grounded": None,
+                    "sources": [],
+                    "langfuse_trace_id": trace_id,
+                    "cache_hit": False,
+                }
+            )
             langfuse_flush()
             return
 

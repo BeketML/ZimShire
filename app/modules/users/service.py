@@ -12,9 +12,7 @@ from app.modules.users import repository
 logger = logging.getLogger(__name__)
 
 
-async def create_user(
-    session: AsyncSession, *, name: str | None = None, surname: str | None = None
-) -> User:
+async def create_user(session: AsyncSession, *, name: str | None = None, surname: str | None = None) -> User:
     user = await repository.create_user(session, name=name, surname=surname)
     await session.commit()
 
@@ -22,6 +20,7 @@ async def create_user(
     try:
         from app.modules.agents import get_store
         from app.modules.chat_history.long_term.service import LongTermMemoryService
+
         store = get_store()
         svc = LongTermMemoryService(store)
         await svc.init_user(str(user.user_id), name=name, surname=surname)

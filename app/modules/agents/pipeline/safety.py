@@ -1,4 +1,5 @@
 """Safety pipeline nodes: output_guardrail, faithfulness_guardrail."""
+
 from __future__ import annotations
 
 import json
@@ -26,6 +27,7 @@ def _message_id(config: RunnableConfig) -> UUID | None:
 
 # ── output_guardrail ─────────────────────────────────────────────────────────
 
+
 async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
     draft = state.get("draft_answer") or ""
     retry_count = state.get("retry_count", 0)
@@ -48,10 +50,13 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
 
     try:
         llm = get_guardrail_model()
-        resp = await llm.ainvoke([
-            SystemMessage(content=GUARDRAIL_OUTPUT_PROMPT),
-            HumanMessage(content=f"COLLECTED CONTEXT:\n{full_context}\n\nDRAFT ANSWER:\n{draft}"),
-        ], config=config)
+        resp = await llm.ainvoke(
+            [
+                SystemMessage(content=GUARDRAIL_OUTPUT_PROMPT),
+                HumanMessage(content=f"COLLECTED CONTEXT:\n{full_context}\n\nDRAFT ANSWER:\n{draft}"),
+            ],
+            config=config,
+        )
         raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
         check = json.loads(raw)
     except Exception as exc:
@@ -71,9 +76,7 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
         claims = "; ".join(check.get("unsupported_claims") or [])
         reason = f"[factual] Unsupported claims: {claims}"
 
-    await write_guardrail_log(
-        message_id=mid, guardrail_type="output", result="blocked", blocked_reason=reason
-    )
+    await write_guardrail_log(message_id=mid, guardrail_type="output", result="blocked", blocked_reason=reason)
 
     if retry_count < settings.output_guardrail_max_retries:
         return {
@@ -101,14 +104,13 @@ async def output_guardrail(state: ZimShireState, config: RunnableConfig) -> dict
 
 # ── faithfulness_guardrail ───────────────────────────────────────────────────
 
+
 async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -> dict:
     rag_invoked = bool(state.get("rag_invoked"))
     mid = _message_id(config)
 
     if not rag_invoked:
-        await write_guardrail_log(
-            message_id=mid, guardrail_type="faithfulness", result="passed"
-        )
+        await write_guardrail_log(message_id=mid, guardrail_type="faithfulness", result="passed")
         return {"grounded": None, "sources": []}
 
     chunks = state.get("rag_agent_chunks") or []
@@ -122,30 +124,28 @@ async def faithfulness_guardrail(state: ZimShireState, config: RunnableConfig) -
         return {"grounded": False, "sources": []}
 
     rag_answer = state.get("draft_answer") or ""
-    passages = "\n\n".join(
-        f"[{c.get('letter_year')}] {c.get('passage_snippet', '')}" for c in chunks
-    )
+    passages = "\n\n".join(f"[{c.get('letter_year')}] {c.get('passage_snippet', '')}" for c in chunks)
 
     try:
         llm = get_guardrail_model()
-        resp = await llm.ainvoke([
-            SystemMessage(content=GUARDRAIL_FAITHFULNESS_PROMPT),
-            HumanMessage(
-                content=f"QUERY:\n{state.get('query', '')}\n\n"
-                        f"RETRIEVED PASSAGES:\n{passages}\n\n"
-                        f"SYNTHESIZED ANSWER:\n{rag_answer}"
-            ),
-        ], config=config)
+        resp = await llm.ainvoke(
+            [
+                SystemMessage(content=GUARDRAIL_FAITHFULNESS_PROMPT),
+                HumanMessage(
+                    content=f"QUERY:\n{state.get('query', '')}\n\n"
+                    f"RETRIEVED PASSAGES:\n{passages}\n\n"
+                    f"SYNTHESIZED ANSWER:\n{rag_answer}"
+                ),
+            ],
+            config=config,
+        )
         raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
         result = json.loads(raw)
         grounded = bool(result.get("grounded", True))
         score = float(result.get("score", 1.0))
     except Exception as exc:
         logger.warning("faithfulness_guardrail LLM call failed (%s) — falling back to threshold check", exc)
-        strong = [
-            c for c in chunks
-            if (c.get("similarity_score") or 0.0) >= settings.faithfulness_score_threshold
-        ]
+        strong = [c for c in chunks if (c.get("similarity_score") or 0.0) >= settings.faithfulness_score_threshold]
         grounded = len(strong) >= settings.faithfulness_min_strong_hits
         score = len(strong) / len(chunks) if chunks else 0.0
 

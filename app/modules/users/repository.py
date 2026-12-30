@@ -21,9 +21,7 @@ class SqlUserRepository:
         return await create_user(self._s, name=name, surname=surname)
 
 
-async def create_user(
-    session: AsyncSession, *, name: str | None = None, surname: str | None = None
-) -> User:
+async def create_user(session: AsyncSession, *, name: str | None = None, surname: str | None = None) -> User:
     user = User(name=name, surname=surname)
     session.add(user)
     await session.flush()

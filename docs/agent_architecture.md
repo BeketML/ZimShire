@@ -67,7 +67,7 @@ class ZimShireState(TypedDict):
     user_profile: NotRequired[dict]
 
     # Collected context from subagents
-    collected_context: NotRequired[dict]   # keys: "rag" | "market" | "web"
+    collected_context: NotRequired[dict]  # keys: "rag" | "market" | "web"
 
     # Raw artifacts for guardrails + audit
     rag_agent_chunks: NotRequired[list[dict]]
@@ -75,7 +75,7 @@ class ZimShireState(TypedDict):
     web_agent_sources: NotRequired[list[dict]]
 
     # Orchestrator planner output
-    subagent_plan: NotRequired[dict]        # serialised OrchestratorPlan
+    subagent_plan: NotRequired[dict]  # serialised OrchestratorPlan
     subagent_results: NotRequired[list[dict]]
     direct_answer_possible: NotRequired[bool]
 
@@ -142,13 +142,15 @@ class ZimShireState(TypedDict):
 def route_after_input(state):
     return "blocked" if state.get("input_blocked") else "continue"
 
+
 def route_after_cache(state):
     return "hit" if state.get("cache_hit") else "miss"
 
+
 def route_after_output_guardrail(state):
     if state.get("output_blocked") and state.get("retry_count", 0) < 2:
-        return "retry"   # → synthesizer
-    return "proceed"     # → faithfulness_guardrail
+        return "retry"  # → synthesizer
+    return "proceed"  # → faithfulness_guardrail
 ```
 
 ### Edge map
@@ -249,9 +251,9 @@ flowchart TB
 
 ```python
 class OrchestratorPlan(BaseModel):
-    subagents: list[SubagentPlanItem]    # which to enable: rag / market / web
-    direct_answer_possible: bool         # True → subagents likely not needed
-    reasoning: str                       # planner's reasoning (logged)
+    subagents: list[SubagentPlanItem]  # which to enable: rag / market / web
+    direct_answer_possible: bool  # True → subagents likely not needed
+    reasoning: str  # planner's reasoning (logged)
 ```
 
 The plan is serialised into `state["subagent_plan"]` and consumed by `run_subagents`.
@@ -265,9 +267,7 @@ The plan is serialised into `state["subagent_plan"]` and consumed by `run_subage
 **Implementation:** `asyncio.gather` over enabled items from `subagent_plan`. Each subagent is looked up in `SUBAGENT_REGISTRY` and runs a ReAct agent with filtered MCP tools.
 
 ```python
-results = await asyncio.gather(
-    *(_run_one(item) for item in enabled)
-)
+results = await asyncio.gather(*(_run_one(item) for item in enabled))
 ```
 
 **Subagents:**

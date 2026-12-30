@@ -37,16 +37,12 @@ async def bulk_create(
             }
         )
     stmt = pg_insert(RagRetrieval).values(rows)
-    stmt = stmt.on_conflict_do_nothing(
-        index_elements=["message_id", "qdrant_collection", "qdrant_point_id"]
-    )
+    stmt = stmt.on_conflict_do_nothing(index_elements=["message_id", "qdrant_collection", "qdrant_point_id"])
     await session.execute(stmt)
     return len(rows)
 
 
-async def list_for_chat(
-    session: AsyncSession, chat_id: UUID, *, limit: int = 200
-) -> list[RagRetrieval]:
+async def list_for_chat(session: AsyncSession, chat_id: UUID, *, limit: int = 200) -> list[RagRetrieval]:
     from app.models.models import Message  # local import to avoid circularity
 
     rows = await session.scalars(
@@ -61,8 +57,6 @@ async def list_for_chat(
 
 async def list_for_message(session: AsyncSession, message_id: UUID) -> list[RagRetrieval]:
     rows = await session.scalars(
-        select(RagRetrieval)
-        .where(RagRetrieval.message_id == message_id)
-        .order_by(RagRetrieval.rank)
+        select(RagRetrieval).where(RagRetrieval.message_id == message_id).order_by(RagRetrieval.rank)
     )
     return list(rows)

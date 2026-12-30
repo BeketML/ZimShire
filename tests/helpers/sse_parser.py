@@ -1,4 +1,5 @@
 """Parse SSE event streams from httpx response bodies."""
+
 from __future__ import annotations
 
 import json

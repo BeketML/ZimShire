@@ -1,4 +1,5 @@
 """LangGraph observability — no-op stubs kept for import compatibility."""
+
 from __future__ import annotations
 
 from typing import Callable

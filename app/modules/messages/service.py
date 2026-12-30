@@ -1,4 +1,5 @@
 """Stage 10 — persist the completed graph turn to Postgres."""
+
 from __future__ import annotations
 
 import asyncio

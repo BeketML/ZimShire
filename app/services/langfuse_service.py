@@ -7,6 +7,7 @@ Usage:
     trace_id = handler.last_trace_id or f"local-{uuid4()}"
     flush()
 """
+
 from __future__ import annotations
 
 import logging
@@ -23,6 +24,7 @@ def _check_available() -> bool:
         try:
             import os
             from langfuse import get_client  # noqa: F401
+
             pk = os.environ.get("LANGFUSE_PUBLIC_KEY", "")
             sk = os.environ.get("LANGFUSE_SECRET_KEY", "")
             _LANGFUSE_AVAILABLE = bool(pk and sk)
@@ -49,6 +51,7 @@ def make_callback_handler(
     try:
         from langfuse.langchain import CallbackHandler
         from langfuse.types import TraceContext
+
         tc: TraceContext = {}
         if user_id:
             tc["user_id"] = user_id
@@ -80,6 +83,7 @@ def flush() -> None:
         return
     try:
         from langfuse import get_client
+
         get_client().flush()
     except Exception as exc:
         logger.warning("Langfuse flush failed: %s", exc)

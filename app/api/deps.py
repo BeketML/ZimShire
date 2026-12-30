@@ -1,4 +1,5 @@
 """FastAPI dependency factories for service injection."""
+
 from __future__ import annotations
 
 from fastapi import Depends, Request

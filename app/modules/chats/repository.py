@@ -17,9 +17,7 @@ class SqlChatRepository:
     async def get(self, chat_id: UUID) -> Chat | None:
         return await get_chat(self._s, chat_id)
 
-    async def create(
-        self, *, user_id: UUID, chat_title: str | None, model: str, provider: str
-    ) -> Chat:
+    async def create(self, *, user_id: UUID, chat_title: str | None, model: str, provider: str) -> Chat:
         return await create_chat(self._s, user_id=user_id, chat_title=chat_title, model=model, provider=provider)
 
     async def touch(self, chat_id: UUID) -> None:
@@ -46,6 +44,4 @@ async def get_chat(session: AsyncSession, chat_id: UUID) -> Chat | None:
 
 
 async def touch_chat(session: AsyncSession, chat_id: UUID) -> None:
-    await session.execute(
-        update(Chat).where(Chat.chat_id == chat_id).values(updated_at=func.now())
-    )
+    await session.execute(update(Chat).where(Chat.chat_id == chat_id).values(updated_at=func.now()))

@@ -1,4 +1,5 @@
 """Integration tests for SSE streaming endpoint — mocks TurnOrchestrationService."""
+
 from __future__ import annotations
 
 import pytest
@@ -24,6 +25,7 @@ _DONE_EVENT = (
 
 def _patched_app():
     from app.main import app
+
     app.state.graph = MagicMock()
     app.state.store = MagicMock()
     app.state.tool_registry = MagicMock()
@@ -32,6 +34,7 @@ def _patched_app():
 
 def _make_turn_svc(sse_lines: list[str]):
     """Return a get_turn_service override that yields the given SSE lines."""
+
     async def _stream(*args, **kwargs):
         for line in sse_lines:
             yield line
@@ -58,6 +61,7 @@ async def _post_message(app, sse_lines: list[str]) -> list[dict]:
 
     # Patch get_chat where the router imports it (not in the repository module)
     import app.modules.messages.router as msg_router
+
     orig_get_chat = msg_router.get_chat
     msg_router.get_chat = _fake_get_chat
 
@@ -65,9 +69,7 @@ async def _post_message(app, sse_lines: list[str]) -> list[dict]:
     app.dependency_overrides[get_turn_service] = _make_turn_svc(sse_lines)
 
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             resp = await client.post(
                 f"/chats/{_CHAT_ID}/messages",
                 json={"user_id": str(_USER_ID), "query": "test query"},
@@ -89,7 +91,7 @@ async def test_progress_events_appear_before_tokens():
         f'data: {{"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}}\n\n',
         f'data: {{"type": "token", "content": "Warren"}}\n\n',
         f'data: {{"type": "token", "content": " Buffett"}}\n\n',
-        f'data: {_DONE_EVENT}\n\n',
+        f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)
 
@@ -98,9 +100,7 @@ async def test_progress_events_appear_before_tokens():
     progress_indices = [i for i, t in enumerate(types) if t == "progress"]
 
     assert progress_indices, "expected at least one progress event"
-    assert all(i < first_token_idx for i in progress_indices), (
-        "all progress events must come before the first token"
-    )
+    assert all(i < first_token_idx for i in progress_indices), "all progress events must come before the first token"
 
 
 @pytest.mark.asyncio
@@ -109,16 +109,14 @@ async def test_token_content_is_non_empty():
     lines = [
         f'data: {{"type": "token", "content": "Warren"}}\n\n',
         f'data: {{"type": "token", "content": " Buffett consistently"}}\n\n',
-        f'data: {_DONE_EVENT}\n\n',
+        f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)
 
     token_events = [e for e in events if e["type"] == "token"]
     assert len(token_events) == 2
     for evt in token_events:
-        assert isinstance(evt["content"], str) and evt["content"], (
-            f"token content must be non-empty: {evt}"
-        )
+        assert isinstance(evt["content"], str) and evt["content"], f"token content must be non-empty: {evt}"
 
 
 @pytest.mark.asyncio
@@ -206,7 +204,7 @@ async def test_done_is_always_last_event():
         # Normal path
         [
             f'data: {{"type": "token", "content": "Hello"}}\n\n',
-            f'data: {_DONE_EVENT}\n\n',
+            f"data: {_DONE_EVENT}\n\n",
         ],
         # Blocked path
         [
@@ -218,14 +216,12 @@ async def test_done_is_always_last_event():
         [
             f'data: {{"type": "token", "content": "bad"}}\n\n',
             f'data: {{"type": "replace", "content": "safe"}}\n\n',
-            f'data: {_DONE_EVENT}\n\n',
+            f"data: {_DONE_EVENT}\n\n",
         ],
     ]:
         events = await _post_message(_patched_app(), lines)
         assert events, "stream must not be empty"
-        assert events[-1]["type"] == "done", (
-            f"last event must be 'done', got: {events[-1]}"
-        )
+        assert events[-1]["type"] == "done", f"last event must be 'done', got: {events[-1]}"
 
 
 @pytest.mark.asyncio
@@ -236,7 +232,7 @@ async def test_multiple_progress_stages_ordered():
         f'data: {{"type": "progress", "stage": "market", "message": "Fetching market data…"}}\n\n',
         f'data: {{"type": "progress", "stage": "synthesizing", "message": "Composing answer…"}}\n\n',
         f'data: {{"type": "token", "content": "Analysis:"}}\n\n',
-        f'data: {_DONE_EVENT}\n\n',
+        f"data: {_DONE_EVENT}\n\n",
     ]
     events = await _post_message(_patched_app(), lines)
 

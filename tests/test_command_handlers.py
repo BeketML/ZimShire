@@ -1,4 +1,5 @@
 """Unit tests for message persist command handlers."""
+
 from __future__ import annotations
 
 import pytest

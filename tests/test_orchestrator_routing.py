@@ -1,4 +1,5 @@
 """Tests for orchestrator plan schema and subagent routing logic."""
+
 import pytest
 
 from app.modules.agents.graph.schemas import OrchestratorPlan, SubagentPlanItem, SubagentResult

@@ -1,4 +1,5 @@
 """Provider protocols — abstract interfaces for config, LLM, and embedding."""
+
 from __future__ import annotations
 
 from typing import Protocol, runtime_checkable

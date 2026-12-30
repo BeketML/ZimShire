@@ -1,4 +1,5 @@
 """Static allowlist data for MCP tool filtering — no logic, no imports."""
+
 from __future__ import annotations
 
 from typing import Literal

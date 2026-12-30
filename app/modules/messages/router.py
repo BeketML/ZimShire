@@ -1,4 +1,5 @@
 """GET message history + POST SSE streaming research turn."""
+
 from __future__ import annotations
 
 import logging

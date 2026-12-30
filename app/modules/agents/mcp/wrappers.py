@@ -1,4 +1,5 @@
 """Tool wrappers — cache-first market wrapper + Langfuse tracing wrapper."""
+
 from __future__ import annotations
 
 import json

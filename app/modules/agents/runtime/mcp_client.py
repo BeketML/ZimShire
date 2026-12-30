@@ -2,6 +2,7 @@
 
 Single MCP server (mcp_server.main) — tools filtered by tag in mcp/registry.
 """
+
 from __future__ import annotations
 
 import asyncio

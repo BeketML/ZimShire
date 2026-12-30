@@ -1,4 +1,5 @@
 """Health check helpers — one async function per backend."""
+
 from __future__ import annotations
 
 import httpx

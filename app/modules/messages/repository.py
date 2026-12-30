@@ -67,7 +67,5 @@ async def create_assistant_message(
 
 
 async def list_messages(session: AsyncSession, chat_id: UUID) -> list[Message]:
-    rows = await session.scalars(
-        select(Message).where(Message.chat_id == chat_id).order_by(Message.created_at)
-    )
+    rows = await session.scalars(select(Message).where(Message.chat_id == chat_id).order_by(Message.created_at))
     return list(rows)

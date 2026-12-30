@@ -162,8 +162,8 @@ flowchart TD
 
 ```python
 class OrchestratorPlan(BaseModel):
-    subagents: list[SubagentPlanItem]   # name: rag|market|web, enabled: bool
-    direct_answer_possible: bool        # True for conversational follow-ups
+    subagents: list[SubagentPlanItem]  # name: rag|market|web, enabled: bool
+    direct_answer_possible: bool  # True for conversational follow-ups
     reasoning: str
 ```
 

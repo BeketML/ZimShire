@@ -5,6 +5,7 @@ Revises: ba8ef0756cef
 Create Date: 2026-05-25 11:32:00.000000
 
 """
+
 from typing import Sequence, Union
 
 import pgvector.sqlalchemy

@@ -1,4 +1,5 @@
 """Shared ReAct subagent runner — MCP tools + artifact extraction from ToolMessage."""
+
 from __future__ import annotations
 
 import json
@@ -63,11 +64,7 @@ def extract_artifacts(agent: AgentName, messages: list) -> dict[str, Any]:
                         artifacts["web_sources"].append(item)
         elif agent == "market":
             if isinstance(payload, dict) and "error" not in payload:
-                ticker = (
-                    payload.get("ticker")
-                    or payload.get("symbol")
-                    or (payload.get("info") or {}).get("symbol")
-                )
+                ticker = payload.get("ticker") or payload.get("symbol") or (payload.get("info") or {}).get("symbol")
                 if isinstance(ticker, str) and ticker:
                     existing = artifacts["market_data"].get(ticker)
                     if isinstance(existing, dict):

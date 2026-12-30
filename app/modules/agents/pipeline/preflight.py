@@ -1,4 +1,5 @@
 """Preflight pipeline nodes: input_guardrail, semantic_cache_check, load_memory."""
+
 from __future__ import annotations
 
 # ── input_guardrail ─────────────────────────────────────────────────────────

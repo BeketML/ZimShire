@@ -1,12 +1,13 @@
 """Build LangGraph checkpointer and store from a Postgres DSN."""
+
 from __future__ import annotations
 
 
 def _to_psycopg_dsn(url: str) -> str:
     if url.startswith("postgresql+asyncpg://"):
-        return "postgresql://" + url[len("postgresql+asyncpg://"):]
+        return "postgresql://" + url[len("postgresql+asyncpg://") :]
     if url.startswith("postgresql+psycopg://"):
-        return "postgresql://" + url[len("postgresql+psycopg://"):]
+        return "postgresql://" + url[len("postgresql+psycopg://") :]
     return url
 
 

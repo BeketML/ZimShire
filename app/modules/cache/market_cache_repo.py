@@ -1,4 +1,5 @@
 """Market data cache repository — TTL-keyed by (ticker, data_type)."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -12,9 +13,7 @@ from app.core.config import settings
 from app.models.models import MarketDataCache
 
 
-async def get_valid_market(
-    session: AsyncSession, *, ticker: str, data_type: str
-) -> MarketDataCache | None:
+async def get_valid_market(session: AsyncSession, *, ticker: str, data_type: str) -> MarketDataCache | None:
     now = datetime.now(timezone.utc)
     return await session.scalar(
         select(MarketDataCache)
@@ -49,10 +48,6 @@ async def upsert_market(
     await session.flush()
 
 
-async def list_market(
-    session: AsyncSession, *, limit: int = 100
-) -> list[MarketDataCache]:
-    rows = await session.scalars(
-        select(MarketDataCache).order_by(MarketDataCache.fetched_at.desc()).limit(limit)
-    )
+async def list_market(session: AsyncSession, *, limit: int = 100) -> list[MarketDataCache]:
+    rows = await session.scalars(select(MarketDataCache).order_by(MarketDataCache.fetched_at.desc()).limit(limit))
     return list(rows)

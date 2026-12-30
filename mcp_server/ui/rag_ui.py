@@ -26,12 +26,12 @@ def search_buffett_letters_ui(
         with Column():
             DataTable(
                 columns=[
-                    DataTableColumn(key="letter_year",      header="Year",         sortable=True),
-                    DataTableColumn(key="similarity_score", header="Cosine",       sortable=True, format="number:4"),
-                    DataTableColumn(key="rerank_score",     header="Rerank",       sortable=True, format="number:2"),
-                    DataTableColumn(key="chunk_index",      header="Chunk"),
-                    DataTableColumn(key="passage_snippet",  header="Passage"),
-                    DataTableColumn(key="source_file",      header="Source"),
+                    DataTableColumn(key="letter_year", header="Year", sortable=True),
+                    DataTableColumn(key="similarity_score", header="Cosine", sortable=True, format="number:4"),
+                    DataTableColumn(key="rerank_score", header="Rerank", sortable=True, format="number:2"),
+                    DataTableColumn(key="chunk_index", header="Chunk"),
+                    DataTableColumn(key="passage_snippet", header="Passage"),
+                    DataTableColumn(key="source_file", header="Source"),
                 ],
                 rows=results,
                 search=True,

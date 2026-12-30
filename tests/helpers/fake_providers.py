@@ -1,4 +1,5 @@
 """Fake providers and models for unit / integration tests — no real LLM calls."""
+
 from __future__ import annotations
 
 import json
@@ -32,23 +33,27 @@ class FakeChatModel:
         return _StructuredModel()
 
 
-GUARDRAIL_PASS_JSON = json.dumps({
-    "blocked": False,
-    "reason": None,
-    "factual_consistent": True,
-    "unsupported_claims": [],
-    "safety_violation": False,
-    "safety_category": None,
-    "safety_reason": None,
-    "feedback": None,
-    "grounded": True,
-    "score": 0.9,
-})
+GUARDRAIL_PASS_JSON = json.dumps(
+    {
+        "blocked": False,
+        "reason": None,
+        "factual_consistent": True,
+        "unsupported_claims": [],
+        "safety_violation": False,
+        "safety_category": None,
+        "safety_reason": None,
+        "feedback": None,
+        "grounded": True,
+        "score": 0.9,
+    }
+)
 
-GUARDRAIL_BLOCK_JSON = json.dumps({
-    "blocked": True,
-    "reason": "personal investment advice",
-})
+GUARDRAIL_BLOCK_JSON = json.dumps(
+    {
+        "blocked": True,
+        "reason": "personal investment advice",
+    }
+)
 
 
 class FakeLLMProvider:

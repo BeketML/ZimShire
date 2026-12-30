@@ -36,7 +36,9 @@ def extract_year_from_filename(filepath: str | Path) -> int:
     return int(match.group())
 
 
-def chunk_letter(filepath: str | Path, chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERLAP) -> list[dict[str, Any]]:
+def chunk_letter(
+    filepath: str | Path, chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERLAP
+) -> list[dict[str, Any]]:
     year = extract_year_from_filename(filepath)
     raw_text = Path(filepath).read_text(encoding="utf-8", errors="replace").strip()
 
@@ -71,7 +73,9 @@ def chunk_letter(filepath: str | Path, chunk_size: int = CHUNK_SIZE, chunk_overl
     ]
 
 
-def process_directory(input_dir: str | Path, chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERLAP) -> list[dict[str, Any]]:
+def process_directory(
+    input_dir: str | Path, chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERLAP
+) -> list[dict[str, Any]]:
     all_chunks: list[dict[str, Any]] = []
     txt_files = sorted(Path(input_dir).glob("*.txt"))
 
@@ -95,4 +99,3 @@ with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
     json.dump(chunks, f, ensure_ascii=False, indent=2)
 
 print(f"Saved {len(chunks)} chunks to {OUTPUT_JSON}")
-

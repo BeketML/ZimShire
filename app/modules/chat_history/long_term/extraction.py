@@ -1,4 +1,5 @@
 """LLM-based memory extraction from a completed turn."""
+
 from __future__ import annotations
 
 import json
@@ -21,9 +22,7 @@ async def extract_memory_from_turn(
     recent_turns: list[TurnPair],
     current_profile: UserProfile,
 ) -> MemoryExtraction:
-    turns_text = "\n".join(
-        f"User: {p.human}\nAssistant: {p.assistant}" for p in recent_turns
-    ) or "(none)"
+    turns_text = "\n".join(f"User: {p.human}\nAssistant: {p.assistant}" for p in recent_turns) or "(none)"
 
     prompt = (
         f"USER QUERY:\n{user_query}\n\n"
@@ -34,9 +33,7 @@ async def extract_memory_from_turn(
 
     try:
         llm = get_memory_model()
-        resp = await llm.ainvoke(
-            [SystemMessage(content=MEMORY_EXTRACTION_PROMPT), HumanMessage(content=prompt)]
-        )
+        resp = await llm.ainvoke([SystemMessage(content=MEMORY_EXTRACTION_PROMPT), HumanMessage(content=prompt)])
         raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(raw)
         return MemoryExtraction(**data)

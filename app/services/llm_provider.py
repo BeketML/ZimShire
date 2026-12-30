@@ -1,4 +1,5 @@
 """LiteLLMProvider — concrete LLMProvider backed by the LiteLLM gateway."""
+
 from __future__ import annotations
 
 from langchain_core.language_models import BaseChatModel

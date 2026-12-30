@@ -1,4 +1,5 @@
 """Long-term memory service — reads/writes user profile in AsyncPostgresStore."""
+
 from __future__ import annotations
 
 import logging
@@ -62,11 +63,13 @@ class LongTermMemoryService:
                 )
                 for row in result.fetchall():
                     ns_suffix = row[0].split(".")[-1]
-                    raw.append({
-                        "namespace": f"users/{user_id}/{ns_suffix}",
-                        "key": row[1],
-                        "value": row[2] if isinstance(row[2], dict) else {},
-                    })
+                    raw.append(
+                        {
+                            "namespace": f"users/{user_id}/{ns_suffix}",
+                            "key": row[1],
+                            "value": row[2] if isinstance(row[2], dict) else {},
+                        }
+                    )
         except Exception as exc:
             logger.warning("load_profile_with_raw SQL failed for user %s: %s", user_id, exc)
         return profile, raw

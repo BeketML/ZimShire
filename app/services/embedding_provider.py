@@ -1,4 +1,5 @@
 """LiteLLMEmbedder — concrete EmbeddingProvider backed by the LiteLLM gateway."""
+
 from __future__ import annotations
 
 from app.core.providers import ConfigProvider

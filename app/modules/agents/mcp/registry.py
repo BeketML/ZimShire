@@ -1,4 +1,5 @@
 """ToolRegistry — MCP tool store with tag-based filtering."""
+
 from __future__ import annotations
 
 import logging
